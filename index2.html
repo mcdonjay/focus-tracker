@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Focus tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a1417;--side:#0c181c;--panel:#0f1d21;--line:#1b2f34;--ink:#f2f7f6;--muted:#8aa0a3;--acc:#2ee6b6;--acc2:#5ecbc4;--extra:#ff2f7d;--track:#1a2c31;--onacc:#04201a;--btn:#13272c;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#e9f0ef;--side:#f6faf9;--panel:#fff;--line:#d3e0de;--ink:#0d2a2c;--muted:#566f72;--acc:#0e9a78;--acc2:#1b8a86;--extra:#e0245e;--track:#dbe7e5;--onacc:#fff;--btn:#eef5f4;color-scheme:light}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.top{display:flex;align-items:center;justify-content:center;gap:10px;height:56px;background:var(--side);border-bottom:1px solid var(--line)}
+.logo{display:grid;grid-template-columns:1fr 1fr;gap:3px;width:24px}.logo i{height:10px;border-radius:3px;background:var(--acc)}
+.brand{font-weight:700;letter-spacing:.14em}
+.app{display:grid;grid-template-columns:260px 1fr;min-height:calc(100vh - 56px)}
+.side{background:var(--side);border-right:1px solid var(--line);padding:18px 14px;display:flex;flex-direction:column;gap:4px}
+.side h3{margin:4px 10px 8px;font-size:.82rem;font-weight:600;color:var(--muted)}
+.gi{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-radius:10px;padding:9px 10px;cursor:pointer}
+.gi:hover,.gi.on{background:var(--btn)}.gi.on{box-shadow:inset 3px 0 0 var(--acc)}
+.dt{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none}
+.nm{flex:1;min-width:0}.gi b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gi small,.hrs{color:var(--muted);font-size:.8rem;white-space:nowrap}
+.add{margin-top:auto;background:none;border:0;color:var(--ink);text-align:left;padding:12px 10px;cursor:pointer;border-radius:10px}.add:hover{background:var(--btn)}
+.main{padding:20px 24px 44px;min-width:0}
+.pill{display:inline-flex;align-items:center;gap:7px;background:var(--btn);border:1px solid var(--line);border-radius:99px;padding:3px 12px;font-size:.82rem}
+.head{display:flex;align-items:center;gap:16px;margin:12px 0 18px}
+.tile{width:60px;height:60px;border-radius:12px;display:grid;place-items:center;font-size:1.7rem;font-weight:700;color:#06201a;flex:none}
+h1{margin:0;font-size:1.9rem;font-weight:700;line-height:1.15;overflow-wrap:anywhere}
+h2{margin:0 0 12px;font-size:1rem;font-weight:600}
+.muted{color:var(--muted);font-size:.9rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}
+.two{display:grid;grid-template-columns:1.35fr 1fr;gap:16px}.two .card{margin-bottom:16px}
+.tcard{display:flex;flex-direction:column;align-items:center;text-align:center}
+.ringw{position:relative;width:min(290px,78vw);aspect-ratio:1;display:grid;place-items:center}
+.ringw svg{position:absolute;inset:0}
+.clk{font-size:clamp(2.4rem,8vw,3.2rem);font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2}
+.ctl{display:flex;align-items:flex-end;justify-content:center;gap:32px;margin:14px 0 18px}
+.cb{display:flex;flex-direction:column;align-items:center;gap:8px;background:none;border:0;cursor:pointer;font-size:.85rem}
+.cb span{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--btn);border:1px solid var(--line)}
+.cb.big span{width:76px;height:76px;background:var(--acc);border-color:var(--acc);color:var(--onacc);box-shadow:0 0 28px color-mix(in srgb,var(--acc) 40%,transparent)}
+.cb:disabled{opacity:.35;cursor:not-allowed}
+.cb svg{width:22px;height:22px;fill:currentColor}
+.srun{display:flex;align-items:center;gap:8px;color:var(--acc);font-size:.88rem}
+.in{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+textarea.in{min-height:92px;resize:vertical}
+.cnt{text-align:right;color:var(--muted);font-size:.82rem;margin:4px 2px 12px}
+.prim{width:100%;background:var(--acc2);color:var(--onacc);border:0;border-radius:10px;padding:12px;font-weight:600;cursor:pointer}
+.ghost{background:var(--btn);border:1px solid var(--line);border-radius:10px;padding:8px 14px;cursor:pointer;font-weight:500}.ghost:hover{border-color:var(--acc)}
+.danger{color:var(--extra)}
+.nl{max-height:170px;overflow:auto;margin-top:12px}
+.note{border-top:1px solid var(--line);padding:9px 0;font-size:.9rem}
+.note header{display:flex;justify-content:space-between;color:var(--muted);font-size:.8rem}
+.note p{margin:3px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.note button{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;padding:0;font-size:.8rem}
+.pr{display:grid;grid-template-columns:100px 1fr auto;gap:12px;align-items:center;margin:11px 0;font-size:.88rem}
+.pr b{font-weight:500;text-align:right}
+.bar{height:8px;background:var(--track);border-radius:4px;overflow:hidden;display:flex}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#14b8a6,var(--acc))}
+.bar i.x{background:var(--extra)}
+.bar.thick{height:22px;border-radius:11px}
+.dcard{display:grid;grid-template-columns:190px 1fr auto auto;gap:26px;align-items:center}
+.h{font-size:1.05rem;font-weight:600}
+.big{font-size:1.6rem;font-weight:600;font-variant-numeric:tabular-nums}
+.dbar{position:relative}.dbar .in2{display:flex;height:26px;background:var(--track);border-radius:8px;overflow:hidden}
+.dbar .in2 i{display:block;height:100%;background:linear-gradient(90deg,#14b8a6,var(--acc))}
+.dbar .in2 i.x{background:var(--extra)}
+.mk{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-1px;background:var(--ink);border-radius:2px}
+.ticks{position:relative;height:20px;margin-top:6px;color:var(--muted);font-size:.78rem}.ticks span{position:absolute}
+.lg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:.85rem;color:var(--muted);margin-top:6px}.lg b{color:var(--ink);font-weight:600}
+.sq{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.pc{text-align:center}.pc b{display:block;font-size:2rem;font-weight:600;line-height:1.1}.pc span{color:var(--muted);font-size:.85rem}
+.ot{display:flex;align-items:center;gap:10px;border-left:1px solid var(--line);padding-left:22px}.ot svg{width:22px;height:22px;flex:none}
+.grid{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.grid button{width:22px;height:22px;padding:0;border-radius:6px;border:2px solid transparent;background:var(--track);cursor:pointer}
+.grid .part{background:color-mix(in srgb,var(--acc) 40%,var(--track))}.grid .met{background:var(--acc)}.grid .extra{background:var(--extra)}
+.grid .future{background:transparent;border:1px dashed var(--line)}.grid .today{border-color:var(--ink)}
+.grid .sel{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--acc2)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.form{max-width:540px;display:grid;gap:16px}.form label{display:block;font-weight:600;font-size:.9rem;margin-bottom:5px}
+.err{color:var(--extra);font-weight:600;min-height:1.4em}
+@media (max-width:900px){.app{grid-template-columns:1fr}.side{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}.side h3{display:none}.gi{width:auto;min-width:200px}.add{margin:0;white-space:nowrap}.two,.dcard{grid-template-columns:1fr}.ot{border-left:0;padding-left:0}.main{padding:16px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="logo"><i></i><i></i><i></i><i></i></div><span class="brand">FOCUS TRACKER</span></header>
+<div class="app"><nav class="side" id="side" aria-label="Your goals"></nav><main class="main" id="main"></main></div>
+<script>
+const KEY='goal-tracker-v1',PAL=['#2ee6b6','#4c8dff','#a259ff','#ffa94d','#ff5c8a','#f2d14b'];
+const S={goals:[],active:null,editing:null,date:null,mins:'',draft:'',err:'',confirmDel:false};
+function load(){try{const r=localStorage.getItem(KEY);if(r){const d=JSON.parse(r);S.goals=d.goals||[];S.active=d.active}}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({goals:S.goals,active:S.active}))}catch(e){}}
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return iso(d)};
+const diff=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
+const today=()=>iso(new Date());
+const fmtMin=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return h?(r?`${h}h ${r}m`:`${h}h`):`${r}m`};
+const fmtH=m=>{const h=m/60;return (h>=10?Math.round(h):Math.round(h*10)/10)+'h'};
+const fmtSec=s=>{s=Math.floor(s+1e-6);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),r=s%60;return h?(m?`${h}h ${m}m`:`${h}h`):m?(r?`${m}m ${r}s`:`${m}m`):`${r}s`};
+const clock=ms=>{const s=Math.floor(ms/1000);return `${pad(Math.floor(s/3600))}:${pad(Math.floor(s%3600/60))}:${pad(s%60)}`};
+const fmtDate=s=>parse(s).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+const cur=()=>S.goals.find(g=>g.id===S.active)||null;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const gcolor=g=>g.color||PAL[Math.max(0,S.goals.indexOf(g))%PAL.length];
+const tstate=g=>g.timer||{status:'idle',accrued:0,startedAt:null,date:null};
+const elapsedMs=g=>{const T=tstate(g);return T.status==='idle'?0:T.accrued+(T.status==='running'?Date.now()-T.startedAt:0)};
+const selDate=(g,t)=>S.date&&S.date>=g.start&&S.date<=g.end?S.date:(t<g.start?g.start:t>g.end?g.end:t);
+const PLAY='<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',PAUSE='<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',STOP='<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+const CLK='<svg viewBox="0 0 24 24" fill="none" stroke="var(--acc)" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+
+function st(g){const t=today(),T=tstate(g),m={...g.logs};if(T.status!=='idle')m[T.date]=(m[T.date]||0)+elapsedMs(g)/60000;
+  const days=diff(g.start,g.end)+1,total=g.target*days,v=Object.values(m),logged=v.reduce((a,b)=>a+b,0),toward=v.reduce((a,b)=>a+Math.min(b,g.target),0);
+  const elapsed=Math.min(Math.max(diff(g.start,t)+1,0),days);
+  let streak=0,d=t>g.end?g.end:t;if(t>=g.start){if(d===t&&(m[d]||0)<g.target)d=addDays(d,-1);while(d>=g.start&&(m[d]||0)>=g.target){streak++;d=addDays(d,-1)}}
+  let wk=0,wd=0;for(let i=0;i<7;i++){const x=addDays(t,-i);if(x>=g.start&&x<=g.end){wk+=m[x]||0;wd++}}
+  return{t,m,days,total,logged,toward,extra:logged-toward,elapsed,streak,wk,wd}}
+
+function sideHTML(){return `<h3>Your goals</h3>${S.goals.map(x=>{const s=st(x);return `<button class="gi ${x.id===S.active&&S.editing!=='new'?'on':''}" data-act="pickGoal" data-id="${x.id}"><i class="dt" style="background:${gcolor(x)}"></i><span class="nm"><b>${esc(x.title)}</b><small>${tstate(x).status==='running'?'Session running':esc(x.category||'Goal')}</small></span><span class="hrs">${fmtH(s.toward)} / ${fmtH(s.total)}</span></button>`}).join('')||'<p class="muted" style="margin:6px 10px">No goals yet.</p>'}<button class="add" data-act="new"><b>+</b>&nbsp; Add goal</button>`}
+
+function formView(g){const t=today();return `<div class="card form"><h1>${g?'Edit goal':'Set a goal'}</h1>
+<div><label for="f-title">What do you want to achieve?</label><input class="in" id="f-title" maxlength="80" placeholder="Learn Blender 3D" value="${esc(g?g.title:'')}"></div>
+<div><label for="f-cat">Category (optional)</label><input class="in" id="f-cat" maxlength="40" placeholder="Learning" value="${esc(g&&g.category||'')}"></div>
+<div class="row"><div style="flex:1;min-width:140px"><label for="f-start">Start date</label><input class="in" type="date" id="f-start" value="${g?g.start:t}"></div><div style="flex:1;min-width:140px"><label for="f-end">End date</label><input class="in" type="date" id="f-end" value="${g?g.end:addDays(t,29)}"></div></div>
+<div><label for="f-target">Daily time target (minutes)</label><input class="in" type="number" id="f-target" min="1" max="1440" value="${g?g.target:30}"></div>
+<div class="err" role="alert">${esc(S.err)}</div>
+<div class="row"><button class="prim" style="width:auto;padding:10px 22px" data-act="saveGoal">Save goal</button>${S.goals.length?'<button class="ghost" data-act="cancel">Cancel</button>':''}${g?`<button class="ghost danger" data-act="del">${S.confirmDel?'Confirm: delete goal and all logs':'Delete goal'}</button>`:''}</div></div>`}
+
+function fRing(g,s){const tot=s.m[s.t]||0,C1=2*Math.PI*46,C2=2*Math.PI*41,f=Math.min(tot/g.target,1),x=Math.min(Math.max(tot-g.target,0)/g.target,1);
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="var(--track)" stroke-width="1.6"/><circle cx="50" cy="50" r="46" fill="none" stroke="var(--acc)" stroke-width="2" stroke-dasharray="${f*C1} ${C1}" transform="rotate(-90 50 50)"/><circle cx="50" cy="50" r="41" fill="none" stroke="var(--extra)" stroke-width="2" stroke-dasharray="${x*C2} ${C2}" transform="rotate(-90 50 50)"/></svg><div><div class="muted">Current session</div><div class="clk" role="timer">${clock(elapsedMs(g))}</div><div class="muted">Elapsed time</div></div>`}
+
+function ctl(g){const T=tstate(g),ok=today()>=g.start&&today()<=g.end,run=T.status==='running',pa=T.status==='paused';
+  const b=(a,l,i,big,dis)=>`<button class="cb ${big?'big':''}" data-act="${a}" ${dis?'disabled':''}><span>${i}</span>${l}</button>`;
+  return `<div class="ctl">${b(pa?'tResume':'tStart',pa?'Resume':'Start',PLAY,!run,run||(T.status==='idle'&&!ok))}${b('tPause','Pause',PAUSE,run,!run)}${b('tStop','Stop',STOP,false,T.status==='idle')}</div>`}
+
+function fProg(g,s,sel){const row=(l,f,v)=>`<div class="pr"><span>${l}</span><div class="bar"><i style="width:${Math.min(1,f)*100}%"></i></div><b>${v}</b></div>`;
+  return row('Total progress',s.toward/s.total,`${fmtH(s.toward)} / ${fmtH(s.total)}`)+row('Daily target',(s.m[sel]||0)/g.target,fmtMin(g.target))+row('This week',s.wk/(g.target*(s.wd||1)),`${fmtMin(s.wk)} / ${fmtMin(g.target*s.wd)}`)+row('Days streak',s.streak/s.days,`${s.streak} day${s.streak===1?'':'s'}`)}
+
+function fDay(g,s,sel){const tot=s.m[sel]||0,tw=Math.min(tot,g.target),ex=Math.max(0,tot-g.target),sc=Math.max(g.target*1.2,tot*1.08),p=v=>v/sc*100;
+  return `<div><div class="h">${fmtMin(g.target)} daily target</div><div class="muted">Time invested ${sel===s.t?'today':'on '+fmtDate(sel)}</div><div class="big">${clock(tot*60000)}</div></div>
+<div><div class="dbar"><div class="in2"><i style="width:${p(tw)}%"></i><i class="x" style="width:${p(ex)}%"></i></div><u class="mk" style="left:${p(g.target)}%"></u></div><div class="ticks"><span style="left:0">0</span><span style="left:${p(g.target)}%;transform:translateX(-50%)">${fmtMin(g.target)}</span><span style="right:0">${fmtMin(sc)}</span></div>
+<div class="lg"><span><i class="sq" style="background:var(--acc)"></i>Up to target: <b>${fmtSec(tw*60)}</b></span><span><i class="sq" style="background:var(--extra)"></i>Extra time: <b>${ex>0?'+':''}${fmtSec(ex*60)}</b></span></div></div>
+<div class="pc"><b>${Math.round(tot/g.target*100)}%</b><span>of daily target</span></div>
+<div class="ot">${CLK}<span>Extra time: <b>${fmtSec(ex*60)}</b></span></div>`}
+
+function fGoal(g,s){const dl=diff(s.t,g.end),delta=s.logged-g.target*s.elapsed;
+  const left=s.t<g.start?`Starts in ${diff(s.t,g.start)} day${diff(s.t,g.start)===1?'':'s'}`:dl<0?'Timeframe ended':`${dl+1} day${dl===0?'':'s'} left`;
+  return `<div><div class="h">Goal progress</div><div class="muted">Total time invested</div><div class="big">${fmtH(s.toward)} / ${fmtH(s.total)}</div></div>
+<div><div class="bar thick"><i style="width:${Math.min(100,s.toward/s.total*100)}%"></i></div><div class="lg"><span>${s.extra>=0.5?`Plus <b>${fmtMin(s.extra)}</b> of extra time on top`:'No extra time yet'}</span></div></div>
+<div class="pc"><b>${Math.round(s.toward/s.total*100)}%</b><span>total progress</span></div>
+<div class="ot"><div><b>${left}</b><br><span class="muted">${s.elapsed===0?'Not started':delta>=0?fmtMin(delta)+' ahead of pace':fmtMin(-delta)+' behind pace'}</span></div></div>`}
+
+function render(){
+  const root=$('#main'),g=cur();
+  if(!g&&!S.editing)S.editing='new';
+  $('#side').innerHTML=sideHTML();
+  if(S.editing){root.innerHTML=formView(S.editing==='edit'?g:null);return}
+  const s=st(g),t=s.t,sel=selDate(g,t),T=tstate(g),ok=t>=g.start&&t<=g.end;
+  const pt=T.status==='running'?'In progress':T.status==='paused'?'Paused':t<g.start?'Not started':t>g.end?'Ended':'Ready';
+  const pc=T.status==='running'?'var(--acc)':T.status==='paused'?'#ffa94d':'var(--muted)';
+  const run=T.status==='running'?`<i class="dt" style="background:var(--acc)"></i>Session running since ${new Date(T.since||T.startedAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}`:T.status==='paused'?'Session paused':ok?'No session running':'Today is outside this goal’s dates';
+  let cells='';
+  for(let i=0;i<s.days;i++){const ds=addDays(g.start,i),m=s.m[ds]||0,c=[];
+    if(ds>t&&m===0)c.push('future');else c.push(m>=g.target+0.5?'extra':m>=g.target?'met':m>0?'part':'');
+    if(ds===t)c.push('today');if(ds===sel)c.push('sel');
+    cells+=`<button class="${c.join(' ')}" data-act="pick" data-d="${ds}" title="${fmtDate(ds)}: ${fmtMin(m)}" aria-label="${fmtDate(ds)}, ${fmtMin(m)} logged"></button>`}
+  const notes=[...g.notes].sort((a,b)=>b.ts-a.ts).map(n=>`<div class="note"><header><span>${fmtDate(n.date)}</span><button data-act="delNote" data-id="${n.id}">Delete</button></header><p>${esc(n.text)}</p></div>`).join('');
+  root.innerHTML=`<span class="pill"><i class="dt" style="background:${pc}"></i>${pt}</span>
+<div class="head"><div class="tile" style="background:${gcolor(g)}">${esc(g.title.trim().charAt(0).toUpperCase())}</div><div style="flex:1;min-width:0"><h1>${esc(g.title)}</h1><div class="muted">${esc(g.category||'Goal')} · ${fmtDate(g.start)} to ${fmtDate(g.end)}</div></div><button class="ghost" data-act="edit">Edit goal</button></div>
+<div class="two"><section class="card tcard"><div class="ringw" id="l-ring">${fRing(g,s)}</div>${ctl(g)}<div class="srun">${run}</div><p class="muted" style="margin:10px 0 0">The ring tracks today: green up to your target, pink for extra time. The timer never stops at the target.</p></section>
+<section class="card"><h2>Session notes</h2><textarea class="in" id="note" maxlength="300" placeholder="What did you work on? What got in the way?" aria-label="Note for ${fmtDate(sel)}">${esc(S.draft)}</textarea><div class="cnt"><span id="cnt">${S.draft.length}</span> / 300 · saves to ${fmtDate(sel)}</div><button class="prim" data-act="addNote">Save note</button>
+<div class="nl">${notes||'<p class="muted">No notes yet.</p>'}</div>
+<h2 style="margin-top:18px">Goal progress</h2><div id="l-prog">${fProg(g,s,sel)}</div></section></div>
+<div class="card dcard" id="l-day">${fDay(g,s,sel)}</div>
+<div class="card dcard" id="l-goal">${fGoal(g,s)}</div>
+<div class="card"><h2>Every day of the timeframe</h2><div class="grid">${cells}</div>
+<div class="lg" style="margin-bottom:14px"><span><i class="sq" style="background:var(--acc)"></i>Target met</span><span><i class="sq" style="background:var(--extra)"></i>Extra time past target</span><span><i class="sq" style="background:var(--track)"></i>Nothing logged</span></div>
+<div class="muted" style="margin-bottom:8px">Add time by hand to ${fmtDate(sel)}</div>
+<div class="row"><button class="ghost" data-act="add" data-m="15">+15m</button><button class="ghost" data-act="add" data-m="30">+30m</button><button class="ghost" data-act="add" data-m="60">+1h</button><input class="in" type="number" id="mins" min="1" placeholder="Minutes" aria-label="Minutes" style="width:110px" value="${esc(S.mins)}"><button class="ghost" data-act="addCustom">Add</button><button class="ghost" data-act="clearDay">Clear day</button></div></div>`;
+}
+
+function fail(m){S.err=m;$('.err').textContent=m}
+function saveGoal(){
+  const title=$('#f-title').value.trim(),category=$('#f-cat').value.trim(),start=$('#f-start').value,end=$('#f-end').value,target=Math.round(Number($('#f-target').value));
+  if(!title)return fail('Enter a goal.');
+  if(!start||!end)return fail('Choose a start and end date.');
+  if(end<start)return fail('The end date must be on or after the start date.');
+  if(!(target>=1))return fail('Enter a daily target of at least 1 minute.');
+  if(S.editing==='edit')Object.assign(cur(),{title,category,start,end,target});
+  else{const g={id:uid(),title,category,start,end,target,color:PAL[S.goals.length%PAL.length],logs:{},notes:[]};S.goals.push(g);S.active=g.id;S.date=null;S.draft=''}
+  S.editing=null;S.err='';S.confirmDel=false;save();render();
+}
+function addMins(m){const g=cur(),d=selDate(g,today());g.logs[d]=(g.logs[d]||0)+m;S.date=d;save();render()}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b||b.disabled)return;
+  const a=b.dataset.act,g=cur();
+  if(a==='saveGoal')saveGoal();
+  else if(a==='cancel'){S.editing=null;S.err='';S.confirmDel=false;render()}
+  else if(a==='new'){S.editing='new';S.err='';render()}
+  else if(a==='edit'){S.editing='edit';S.err='';render()}
+  else if(a==='pickGoal'){S.active=b.dataset.id;S.editing=null;S.date=null;S.draft='';S.mins='';S.confirmDel=false;save();render()}
+  else if(a==='del'){if(!S.confirmDel){S.confirmDel=true;render();return}
+    S.goals=S.goals.filter(x=>x.id!==g.id);S.active=S.goals[0]?S.goals[0].id:null;S.editing=null;S.confirmDel=false;save();render()}
+  else if(a==='tStart'){g.timer={status:'running',accrued:0,startedAt:Date.now(),since:Date.now(),date:today()};save();render()}
+  else if(a==='tPause'){const T=g.timer;T.accrued+=Date.now()-T.startedAt;T.startedAt=null;T.status='paused';save();render()}
+  else if(a==='tResume'){const T=g.timer;T.startedAt=Date.now();T.status='running';save();render()}
+  else if(a==='tStop'){const T=g.timer,min=elapsedMs(g)/60000;if(min>0){g.logs[T.date]=Math.round(((g.logs[T.date]||0)+min)*1000)/1000;S.date=T.date}g.timer=null;save();render()}
+  else if(a==='pick'){S.date=b.dataset.d;render()}
+  else if(a==='add')addMins(Number(b.dataset.m));
+  else if(a==='addCustom'){const m=Math.round(Number(S.mins));if(m>=1){S.mins='';addMins(m)}else $('#mins').focus()}
+  else if(a==='clearDay'){delete g.logs[selDate(g,today())];save();render()}
+  else if(a==='addNote'){const text=S.draft.trim();if(!text){$('#note').focus();return}
+    g.notes.push({id:uid(),date:selDate(g,today()),text,ts:Date.now()});S.draft='';save();render()}
+  else if(a==='delNote'){g.notes=g.notes.filter(n=>n.id!==b.dataset.id);save();render()}
+});
+document.addEventListener('input',e=>{
+  if(e.target.id==='mins')S.mins=e.target.value;
+  if(e.target.id==='note'){S.draft=e.target.value;$('#cnt').textContent=S.draft.length}
+});
+setInterval(()=>{const g=cur();if(!g||S.editing||tstate(g).status!=='running')return;
+  const s=st(g),sel=selDate(g,s.t);
+  [['l-ring',fRing(g,s)],['l-prog',fProg(g,s,sel)],['l-day',fDay(g,s,sel)],['l-goal',fGoal(g,s)]].forEach(([i,h])=>{const el=document.getElementById(i);if(el)el.innerHTML=h})},1000);
+load();if(!S.goals.find(g=>g.id===S.active))S.active=S.goals[0]?S.goals[0].id:null;render();
+</script>
+</body>
+</html>
