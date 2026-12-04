@@ -84,6 +84,16 @@ textarea.in{min-height:92px;resize:vertical}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .form{max-width:540px;display:grid;gap:16px}.form label{display:block;font-weight:600;font-size:.9rem;margin-bottom:5px}
 .err{color:var(--extra);font-weight:600;min-height:1.4em}
+.grid .off{background:repeating-linear-gradient(45deg,transparent 0 3px,var(--line) 3px 5px);border:1px solid var(--line)}
+.grid .off.today{border-color:var(--ink)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.form .chip{display:inline-flex;position:relative;margin:0;padding:7px 12px;border:1px solid var(--line);border-radius:99px;background:var(--btn);font-weight:500;cursor:pointer}
+.chip input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.chip:has(input:checked){background:var(--acc);border-color:var(--acc);color:var(--onacc)}
+.chip:has(input:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
+.scard{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.scard svg{width:46px;height:46px;flex:none}
+.scard .sep{align-self:stretch;border-left:1px solid var(--line)}
 @media (max-width:900px){.app{grid-template-columns:1fr}.side{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}.side h3{display:none}.gi{width:auto;min-width:200px}.add{margin:0;white-space:nowrap}.two,.dcard{grid-template-columns:1fr}.ot{border-left:0;padding-left:0}.main{padding:16px}}
 </style>
 </head>
@@ -117,12 +127,18 @@ const selDate=(g,t)=>S.date&&S.date>=g.start&&S.date<=g.end?S.date:(t<g.start?g.
 const PLAY='<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',PAUSE='<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',STOP='<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
 const CLK='<svg viewBox="0 0 24 24" fill="none" stroke="var(--acc)" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 
+const ALL=[0,1,2,3,4,5,6],DN=[['Mon',1],['Tue',2],['Wed',3],['Thu',4],['Fri',5],['Sat',6],['Sun',0]];
+const act=(g,d)=>g.over&&d in g.over?g.over[d]:(g.days||ALL).includes(parse(d).getDay());
+const tgt=(g,d)=>act(g,d)?g.target:0;
+const flame=c=>`<svg viewBox="0 0 24 24" fill="${c}" aria-hidden="true"><path d="M12 2.5c.6 3.6-3.2 5.2-3.2 9.1a3.3 3.3 0 0 0 6.6 0c0-1.1-.4-2-.9-2.8 2.4 1.3 4.1 3.4 4.1 6.2a6.6 6.6 0 0 1-13.2 0c0-4.2 3.9-6.2 6.6-12.5z"/></svg>`;
 function st(g){const t=today(),T=tstate(g),m={...g.logs};if(T.status!=='idle')m[T.date]=(m[T.date]||0)+elapsedMs(g)/60000;
-  const days=diff(g.start,g.end)+1,total=g.target*days,v=Object.values(m),logged=v.reduce((a,b)=>a+b,0),toward=v.reduce((a,b)=>a+Math.min(b,g.target),0);
-  const elapsed=Math.min(Math.max(diff(g.start,t)+1,0),days);
-  let streak=0,d=t>g.end?g.end:t;if(t>=g.start){if(d===t&&(m[d]||0)<g.target)d=addDays(d,-1);while(d>=g.start&&(m[d]||0)>=g.target){streak++;d=addDays(d,-1)}}
-  let wk=0,wd=0;for(let i=0;i<7;i++){const x=addDays(t,-i);if(x>=g.start&&x<=g.end){wk+=m[x]||0;wd++}}
-  return{t,m,days,total,logged,toward,extra:logged-toward,elapsed,streak,wk,wd}}
+  const days=diff(g.start,g.end)+1,last=t>g.end?g.end:t;let A=0,due=0,run=0,best=0,logged=0,toward=0;
+  for(let i=0;i<days;i++){const d=addDays(g.start,i),v=m[d]||0;logged+=v;toward+=Math.min(v,tgt(g,d));if(act(g,d)){A++;if(d<=last){due+=g.target;if(v>=g.target){run++;best=Math.max(best,run)}else if(d<t)run=0}}}
+  const total=A*g.target;
+  
+  
+  let wk=0,wT=0;for(let i=0;i<7;i++){const x=addDays(t,-i);if(x>=g.start&&x<=g.end){wk+=m[x]||0;wT+=tgt(g,x)}}
+  return{t,m,days,A,total,logged,toward,extra:logged-toward,due,streak:run,best,wk,wT}}
 
 function sideHTML(){return `<h3>Your goals</h3>${S.goals.map(x=>{const s=st(x);return `<button class="gi ${x.id===S.active&&S.editing!=='new'?'on':''}" data-act="pickGoal" data-id="${x.id}"><i class="dt" style="background:${gcolor(x)}"></i><span class="nm"><b>${esc(x.title)}</b><small>${tstate(x).status==='running'?'Session running':esc(x.category||'Goal')}</small></span><span class="hrs">${fmtH(s.toward)} / ${fmtH(s.total)}</span></button>`}).join('')||'<p class="muted" style="margin:6px 10px">No goals yet.</p>'}<button class="add" data-act="new"><b>+</b>&nbsp; Add goal</button>`}
 
@@ -130,11 +146,12 @@ function formView(g){const t=today();return `<div class="card form"><h1>${g?'Edi
 <div><label for="f-title">What do you want to achieve?</label><input class="in" id="f-title" maxlength="80" placeholder="Learn Blender 3D" value="${esc(g?g.title:'')}"></div>
 <div><label for="f-cat">Category (optional)</label><input class="in" id="f-cat" maxlength="40" placeholder="Learning" value="${esc(g&&g.category||'')}"></div>
 <div class="row"><div style="flex:1;min-width:140px"><label for="f-start">Start date</label><input class="in" type="date" id="f-start" value="${g?g.start:t}"></div><div style="flex:1;min-width:140px"><label for="f-end">End date</label><input class="in" type="date" id="f-end" value="${g?g.end:addDays(t,29)}"></div></div>
+<div><div style="font-weight:600;font-size:.9rem;margin-bottom:5px">Days you plan to track</div><div class="chips">${DN.map(([n,v])=>`<label class="chip"><input type="checkbox" class="wd" value="${v}" ${(g?g.days||ALL:ALL).includes(v)?'checked':''}>${n}</label>`).join('')}</div><div class="muted" style="margin-top:6px">Other days are rest days. They never break your streak, and time logged on them counts as extra.</div></div>
 <div><label for="f-target">Daily time target (minutes)</label><input class="in" type="number" id="f-target" min="1" max="1440" value="${g?g.target:30}"></div>
 <div class="err" role="alert">${esc(S.err)}</div>
 <div class="row"><button class="prim" style="width:auto;padding:10px 22px" data-act="saveGoal">Save goal</button>${S.goals.length?'<button class="ghost" data-act="cancel">Cancel</button>':''}${g?`<button class="ghost danger" data-act="del">${S.confirmDel?'Confirm: delete goal and all logs':'Delete goal'}</button>`:''}</div></div>`}
 
-function fRing(g,s){const tot=s.m[s.t]||0,C1=2*Math.PI*46,C2=2*Math.PI*41,f=Math.min(tot/g.target,1),x=Math.min(Math.max(tot-g.target,0)/g.target,1);
+function fRing(g,s){const tot=s.m[s.t]||0,dt=tgt(g,s.t),C1=2*Math.PI*46,C2=2*Math.PI*41,f=dt?Math.min(tot/dt,1):0,x=dt?Math.min(Math.max(tot-dt,0)/dt,1):(tot>0?1:0);
   return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="var(--track)" stroke-width="1.6"/><circle cx="50" cy="50" r="46" fill="none" stroke="var(--acc)" stroke-width="2" stroke-dasharray="${f*C1} ${C1}" transform="rotate(-90 50 50)"/><circle cx="50" cy="50" r="41" fill="none" stroke="var(--extra)" stroke-width="2" stroke-dasharray="${x*C2} ${C2}" transform="rotate(-90 50 50)"/></svg><div><div class="muted">Current session</div><div class="clk" role="timer">${clock(elapsedMs(g))}</div><div class="muted">Elapsed time</div></div>`}
 
 function ctl(g){const T=tstate(g),ok=today()>=g.start&&today()<=g.end,run=T.status==='running',pa=T.status==='paused';
@@ -142,22 +159,25 @@ function ctl(g){const T=tstate(g),ok=today()>=g.start&&today()<=g.end,run=T.stat
   return `<div class="ctl">${b(pa?'tResume':'tStart',pa?'Resume':'Start',PLAY,!run,run||(T.status==='idle'&&!ok))}${b('tPause','Pause',PAUSE,run,!run)}${b('tStop','Stop',STOP,false,T.status==='idle')}</div>`}
 
 function fProg(g,s,sel){const row=(l,f,v)=>`<div class="pr"><span>${l}</span><div class="bar"><i style="width:${Math.min(1,f)*100}%"></i></div><b>${v}</b></div>`;
-  return row('Total progress',s.toward/s.total,`${fmtH(s.toward)} / ${fmtH(s.total)}`)+row('Daily target',(s.m[sel]||0)/g.target,fmtMin(g.target))+row('This week',s.wk/(g.target*(s.wd||1)),`${fmtMin(s.wk)} / ${fmtMin(g.target*s.wd)}`)+row('Days streak',s.streak/s.days,`${s.streak} day${s.streak===1?'':'s'}`)}
+  return row('Total progress',s.total?s.toward/s.total:0,`${fmtH(s.toward)} / ${fmtH(s.total)}`)+row('Daily target',tgt(g,sel)?(s.m[sel]||0)/tgt(g,sel):0,tgt(g,sel)?fmtMin(g.target):'Rest day')+row('This week',s.wT?s.wk/s.wT:0,`${fmtMin(s.wk)} / ${fmtMin(s.wT)}`)+row('Days streak',s.streak/(s.A||1),`${s.streak} day${s.streak===1?'':'s'}`)}
 
-function fDay(g,s,sel){const tot=s.m[sel]||0,tw=Math.min(tot,g.target),ex=Math.max(0,tot-g.target),sc=Math.max(g.target*1.2,tot*1.08),p=v=>v/sc*100;
-  return `<div><div class="h">${fmtMin(g.target)} daily target</div><div class="muted">Time invested ${sel===s.t?'today':'on '+fmtDate(sel)}</div><div class="big">${clock(tot*60000)}</div></div>
-<div><div class="dbar"><div class="in2"><i style="width:${p(tw)}%"></i><i class="x" style="width:${p(ex)}%"></i></div><u class="mk" style="left:${p(g.target)}%"></u></div><div class="ticks"><span style="left:0">0</span><span style="left:${p(g.target)}%;transform:translateX(-50%)">${fmtMin(g.target)}</span><span style="right:0">${fmtMin(sc)}</span></div>
+function fDay(g,s,sel){const tot=s.m[sel]||0,dt=tgt(g,sel),tw=Math.min(tot,dt),ex=Math.max(0,tot-dt),sc=Math.max(dt*1.2,tot*1.08,1),p=v=>v/sc*100;
+  return `<div><div class="h">${dt?fmtMin(dt)+' daily target':'Rest day'}</div><div class="muted">Time invested ${sel===s.t?'today':'on '+fmtDate(sel)}${dt?'':'. All of it counts as extra'}</div><div class="big">${clock(tot*60000)}</div></div>
+<div><div class="dbar"><div class="in2"><i style="width:${p(tw)}%"></i><i class="x" style="width:${p(ex)}%"></i></div>${dt?`<u class="mk" style="left:${p(dt)}%"></u>`:''}</div><div class="ticks"><span style="left:0">0</span>${dt?`<span style="left:${p(dt)}%;transform:translateX(-50%)">${fmtMin(dt)}</span>`:''}<span style="right:0">${fmtMin(sc)}</span></div>
 <div class="lg"><span><i class="sq" style="background:var(--acc)"></i>Up to target: <b>${fmtSec(tw*60)}</b></span><span><i class="sq" style="background:var(--extra)"></i>Extra time: <b>${ex>0?'+':''}${fmtSec(ex*60)}</b></span></div></div>
-<div class="pc"><b>${Math.round(tot/g.target*100)}%</b><span>of daily target</span></div>
+<div class="pc"><b>${dt?Math.round(tot/dt*100)+'%':'Rest'}</b><span>${dt?'of daily target':'no target'}</span></div>
 <div class="ot">${CLK}<span>Extra time: <b>${fmtSec(ex*60)}</b></span></div>`}
 
-function fGoal(g,s){const dl=diff(s.t,g.end),delta=s.logged-g.target*s.elapsed;
+function fGoal(g,s){const dl=diff(s.t,g.end),delta=s.logged-s.due;
   const left=s.t<g.start?`Starts in ${diff(s.t,g.start)} day${diff(s.t,g.start)===1?'':'s'}`:dl<0?'Timeframe ended':`${dl+1} day${dl===0?'':'s'} left`;
   return `<div><div class="h">Goal progress</div><div class="muted">Total time invested</div><div class="big">${fmtH(s.toward)} / ${fmtH(s.total)}</div></div>
-<div><div class="bar thick"><i style="width:${Math.min(100,s.toward/s.total*100)}%"></i></div><div class="lg"><span>${s.extra>=0.5?`Plus <b>${fmtMin(s.extra)}</b> of extra time on top`:'No extra time yet'}</span></div></div>
-<div class="pc"><b>${Math.round(s.toward/s.total*100)}%</b><span>total progress</span></div>
-<div class="ot"><div><b>${left}</b><br><span class="muted">${s.elapsed===0?'Not started':delta>=0?fmtMin(delta)+' ahead of pace':fmtMin(-delta)+' behind pace'}</span></div></div>`}
+<div><div class="bar thick"><i style="width:${s.total?Math.min(100,s.toward/s.total*100):0}%"></i></div><div class="lg"><span>${s.A} tracking day${s.A===1?'':'s'} planned</span><span>${s.extra>=0.5?`Plus <b>${fmtMin(s.extra)}</b> of extra time on top`:'No extra time yet'}</span></div></div>
+<div class="pc"><b>${s.total?Math.round(s.toward/s.total*100):0}%</b><span>total progress</span></div>
+<div class="ot"><div><b>${left}</b><br><span class="muted">${s.t<g.start?'Not started':delta>=0?fmtMin(delta)+' ahead of pace':fmtMin(-delta)+' behind pace'}</span></div></div>`}
 
+function fStreak(g,s){const t=s.t,tm=(s.m[t]||0)>=g.target;
+  const msg=t<g.start?'Your streak starts the first time you hit the daily target on a tracking day.':t>g.end?'Timeframe ended. This is your final streak.':!act(g,t)?'Today is a rest day, so your streak is safe.':tm?'Today’s target is done. Rest days never break your streak.':s.streak>0?`Hit today’s target to extend your streak to ${s.streak+1}.`:'Hit today’s target to start a streak.';
+  return `${flame(s.streak>0?'#ffa94d':'var(--muted)')}<div><div class="big">${s.streak} day streak</div><div class="muted">Tracking days in a row at target</div></div><span class="sep"></span><div><div class="big">${s.best}</div><div class="muted">Best streak</div></div><p class="muted" style="flex:1;min-width:200px;margin:0">${msg}</p>`}
 function render(){
   const root=$('#main'),g=cur();
   if(!g&&!S.editing)S.editing='new';
@@ -169,22 +189,23 @@ function render(){
   const run=T.status==='running'?`<i class="dt" style="background:var(--acc)"></i>Session running since ${new Date(T.since||T.startedAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}`:T.status==='paused'?'Session paused':ok?'No session running':'Today is outside this goal’s dates';
   let cells='';
   for(let i=0;i<s.days;i++){const ds=addDays(g.start,i),m=s.m[ds]||0,c=[];
-    if(ds>t&&m===0)c.push('future');else c.push(m>=g.target+0.5?'extra':m>=g.target?'met':m>0?'part':'');
+    const dt=tgt(g,ds);if(ds>t&&m===0)c.push(dt?'future':'off');else c.push(m>0&&m>=dt+0.5?'extra':dt&&m>=dt?'met':m>0?'part':dt?'':'off');
     if(ds===t)c.push('today');if(ds===sel)c.push('sel');
-    cells+=`<button class="${c.join(' ')}" data-act="pick" data-d="${ds}" title="${fmtDate(ds)}: ${fmtMin(m)}" aria-label="${fmtDate(ds)}, ${fmtMin(m)} logged"></button>`}
+    cells+=`<button class="${c.join(' ')}" data-act="pick" data-d="${ds}" title="${fmtDate(ds)}: ${fmtMin(m)}${act(g,ds)?'':' (rest day)'}" aria-label="${fmtDate(ds)}, ${fmtMin(m)} logged${act(g,ds)?'':', rest day'}"></button>`}
   const notes=[...g.notes].sort((a,b)=>b.ts-a.ts).map(n=>`<div class="note"><header><span>${fmtDate(n.date)}</span><button data-act="delNote" data-id="${n.id}">Delete</button></header><p>${esc(n.text)}</p></div>`).join('');
   root.innerHTML=`<span class="pill"><i class="dt" style="background:${pc}"></i>${pt}</span>
-<div class="head"><div class="tile" style="background:${gcolor(g)}">${esc(g.title.trim().charAt(0).toUpperCase())}</div><div style="flex:1;min-width:0"><h1>${esc(g.title)}</h1><div class="muted">${esc(g.category||'Goal')} · ${fmtDate(g.start)} to ${fmtDate(g.end)}</div></div><button class="ghost" data-act="edit">Edit goal</button></div>
+<div class="head"><div class="tile" style="background:${gcolor(g)}">${esc(g.title.trim().charAt(0).toUpperCase())}</div><div style="flex:1;min-width:0"><h1>${esc(g.title)}</h1><div class="muted">${esc(g.category||'Goal')} · ${fmtDate(g.start)} to ${fmtDate(g.end)}${(g.days||ALL).length<7?' · Tracks '+DN.filter(([n,v])=>(g.days||ALL).includes(v)).map(x=>x[0]).join(', '):''}</div></div><button class="ghost" data-act="edit">Edit goal</button></div>
 <div class="two"><section class="card tcard"><div class="ringw" id="l-ring">${fRing(g,s)}</div>${ctl(g)}<div class="srun">${run}</div><p class="muted" style="margin:10px 0 0">The ring tracks today: green up to your target, pink for extra time. The timer never stops at the target.</p></section>
 <section class="card"><h2>Session notes</h2><textarea class="in" id="note" maxlength="300" placeholder="What did you work on? What got in the way?" aria-label="Note for ${fmtDate(sel)}">${esc(S.draft)}</textarea><div class="cnt"><span id="cnt">${S.draft.length}</span> / 300 · saves to ${fmtDate(sel)}</div><button class="prim" data-act="addNote">Save note</button>
 <div class="nl">${notes||'<p class="muted">No notes yet.</p>'}</div>
 <h2 style="margin-top:18px">Goal progress</h2><div id="l-prog">${fProg(g,s,sel)}</div></section></div>
 <div class="card dcard" id="l-day">${fDay(g,s,sel)}</div>
+<div class="card scard" id="l-streak">${fStreak(g,s)}</div>
 <div class="card dcard" id="l-goal">${fGoal(g,s)}</div>
 <div class="card"><h2>Every day of the timeframe</h2><div class="grid">${cells}</div>
-<div class="lg" style="margin-bottom:14px"><span><i class="sq" style="background:var(--acc)"></i>Target met</span><span><i class="sq" style="background:var(--extra)"></i>Extra time past target</span><span><i class="sq" style="background:var(--track)"></i>Nothing logged</span></div>
+<div class="lg" style="margin-bottom:14px"><span><i class="sq" style="background:var(--acc)"></i>Target met</span><span><i class="sq" style="background:var(--extra)"></i>Extra time past target</span><span><i class="sq" style="background:var(--track)"></i>Nothing logged</span><span><i class="sq" style="background:repeating-linear-gradient(45deg,transparent 0 2px,var(--muted) 2px 3px)"></i>Rest day</span></div>
 <div class="muted" style="margin-bottom:8px">Add time by hand to ${fmtDate(sel)}</div>
-<div class="row"><button class="ghost" data-act="add" data-m="15">+15m</button><button class="ghost" data-act="add" data-m="30">+30m</button><button class="ghost" data-act="add" data-m="60">+1h</button><input class="in" type="number" id="mins" min="1" placeholder="Minutes" aria-label="Minutes" style="width:110px" value="${esc(S.mins)}"><button class="ghost" data-act="addCustom">Add</button><button class="ghost" data-act="clearDay">Clear day</button></div></div>`;
+<div class="row"><button class="ghost" data-act="add" data-m="15">+15m</button><button class="ghost" data-act="add" data-m="30">+30m</button><button class="ghost" data-act="add" data-m="60">+1h</button><input class="in" type="number" id="mins" min="1" placeholder="Minutes" aria-label="Minutes" style="width:110px" value="${esc(S.mins)}"><button class="ghost" data-act="addCustom">Add</button><button class="ghost" data-act="clearDay">Clear day</button><button class="ghost" data-act="toggleDay">${act(g,sel)?'Make it a rest day':'Track this day'}</button></div></div>`;
 }
 
 function fail(m){S.err=m;$('.err').textContent=m}
@@ -194,8 +215,9 @@ function saveGoal(){
   if(!start||!end)return fail('Choose a start and end date.');
   if(end<start)return fail('The end date must be on or after the start date.');
   if(!(target>=1))return fail('Enter a daily target of at least 1 minute.');
-  if(S.editing==='edit')Object.assign(cur(),{title,category,start,end,target});
-  else{const g={id:uid(),title,category,start,end,target,color:PAL[S.goals.length%PAL.length],logs:{},notes:[]};S.goals.push(g);S.active=g.id;S.date=null;S.draft=''}
+  const days=[...document.querySelectorAll('.wd:checked')].map(x=>Number(x.value));if(!days.length)return fail('Pick at least one tracking day.');
+  if(S.editing==='edit')Object.assign(cur(),{title,category,start,end,target,days});
+  else{const g={id:uid(),title,category,start,end,target,days,over:{},color:PAL[S.goals.length%PAL.length],logs:{},notes:[]};S.goals.push(g);S.active=g.id;S.date=null;S.draft=''}
   S.editing=null;S.err='';S.confirmDel=false;save();render();
 }
 function addMins(m){const g=cur(),d=selDate(g,today());g.logs[d]=(g.logs[d]||0)+m;S.date=d;save();render()}
@@ -218,6 +240,7 @@ document.addEventListener('click',e=>{
   else if(a==='add')addMins(Number(b.dataset.m));
   else if(a==='addCustom'){const m=Math.round(Number(S.mins));if(m>=1){S.mins='';addMins(m)}else $('#mins').focus()}
   else if(a==='clearDay'){delete g.logs[selDate(g,today())];save();render()}
+  else if(a==='toggleDay'){const d=selDate(g,today()),def=(g.days||ALL).includes(parse(d).getDay()),want=!act(g,d);g.over=g.over||{};if(want===def)delete g.over[d];else g.over[d]=want;save();render()}
   else if(a==='addNote'){const text=S.draft.trim();if(!text){$('#note').focus();return}
     g.notes.push({id:uid(),date:selDate(g,today()),text,ts:Date.now()});S.draft='';save();render()}
   else if(a==='delNote'){g.notes=g.notes.filter(n=>n.id!==b.dataset.id);save();render()}
@@ -228,7 +251,7 @@ document.addEventListener('input',e=>{
 });
 setInterval(()=>{const g=cur();if(!g||S.editing||tstate(g).status!=='running')return;
   const s=st(g),sel=selDate(g,s.t);
-  [['l-ring',fRing(g,s)],['l-prog',fProg(g,s,sel)],['l-day',fDay(g,s,sel)],['l-goal',fGoal(g,s)]].forEach(([i,h])=>{const el=document.getElementById(i);if(el)el.innerHTML=h})},1000);
+  [['l-ring',fRing(g,s)],['l-prog',fProg(g,s,sel)],['l-day',fDay(g,s,sel)],['l-streak',fStreak(g,s)],['l-goal',fGoal(g,s)]].forEach(([i,h])=>{const el=document.getElementById(i);if(el)el.innerHTML=h})},1000);
 load();if(!S.goals.find(g=>g.id===S.active))S.active=S.goals[0]?S.goals[0].id:null;render();
 </script>
 </body>
