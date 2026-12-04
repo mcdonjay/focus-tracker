@@ -85,6 +85,7 @@ textarea.in{min-height:92px;resize:vertical}
 .form{max-width:540px;display:grid;gap:16px}.form label{display:block;font-weight:600;font-size:.9rem;margin-bottom:5px}
 .err{color:var(--extra);font-weight:600;min-height:1.4em}
 .bn{background:var(--extra);color:#fff;padding:9px 16px;text-align:center;font-size:.88rem}
+.fmsg{font-weight:600}.fmsg.ok{color:var(--acc)}.fmsg.bad{color:var(--extra)}
 .grid .off{background:repeating-linear-gradient(45deg,transparent 0 3px,var(--line) 3px 5px);border:1px solid var(--line)}
 .grid .off.today{border-color:var(--ink)}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
@@ -183,7 +184,38 @@ function fGoal(g,s){const dl=diff(s.t,g.end),delta=s.logged-s.due;
 function fStreak(g,s){const t=s.t,tm=(s.m[t]||0)>=g.target;
   const msg=t<g.start?'Your streak starts the first time you hit the daily target on a tracking day.':t>g.end?'Timeframe ended. This is your final streak.':!act(g,t)?'Today is a rest day, so your streak is safe.':tm?'Today’s target is done. Rest days never break your streak.':s.streak>0?`Hit today’s target to extend your streak to ${s.streak+1}.`:'Hit today’s target to start a streak.';
   return `${flame(s.streak>0?'#ffa94d':'var(--muted)')}<div><div class="big">${s.streak} day streak</div><div class="muted">Tracking days in a row at target</div></div><span class="sep"></span><div><div class="big">${s.best}</div><div class="muted">Best streak</div></div><p class="muted" style="flex:1;min-width:200px;margin:0">${msg}</p>`}
-function backupView(){return `<div class="card form"><h1>Backup and restore</h1><p class="muted" style="margin:0">Your goals, dates, timers and notes are saved in this browser on this device. There is no account or server, so clearing site data deletes them. Copy the text below and keep it somewhere safe. To restore it here, or on another device, paste it in and choose Restore.</p><textarea class="in" id="bk" rows="8" aria-label="Backup data" spellcheck="false">${esc(JSON.stringify({v:1,goals:S.goals}))}</textarea><div class="err" role="alert"></div><div class="row"><button class="ghost" data-act="copyBk">Select and copy</button><button class="prim" style="width:auto;padding:10px 22px" data-act="restore">Restore from text</button><button class="ghost" data-act="cancel">Close</button></div></div>`}
+let DL=null;
+const pl=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
+const scoped=()=>{const g=S.goals.find(x=>x.id===S.scope);return g?[g]:S.goals};
+const csvCell=v=>{let s=String(v==null?'':v);if(typeof v==='string'&&/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+const csv=r=>r.length<2?null:'\uFEFF'+r.map(x=>x.map(csvCell).join(',')).join('\r\n')+'\r\n';
+function timeCSV(gs){const r=[['Goal','Category','Date','Day type','Daily target (min)','Logged (min)','Up to target (min)','Extra (min)']],q=v=>Math.round(v*100)/100;
+  gs.forEach(g=>Object.keys(g.logs).sort().forEach(d=>{const v=g.logs[d],t=tgt(g,d),u=Math.min(v,t);r.push([g.title,g.category||'',d,act(g,d)?'Tracking day':'Rest day',t,q(v),q(u),q(v-u)])}));return csv(r)}
+function notesCSV(gs){const r=[['Goal','Category','Note date','Saved at','Note']];
+  gs.forEach(g=>[...g.notes].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.ts-b.ts).forEach(n=>r.push([g.title,g.category||'',n.date,isFinite(n.ts)?new Date(n.ts).toISOString():'',n.text])));return csv(r)}
+function vet(d){const a=Array.isArray(d)?d:d&&Array.isArray(d.goals)?d.goals:null;if(!a)return{goals:[],skipped:0};
+  const D=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&iso(parse(s))===s;
+  const str=(s,n)=>typeof s==='string'?s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').slice(0,n):'';
+  let skipped=0;const out=[];
+  for(const g of a.slice(0,100)){
+    if(!g||typeof g!=='object'||!D(g.start)||!D(g.end)||g.end<g.start||diff(g.start,g.end)>3660||typeof g.target!=='number'||!(g.target>=1&&g.target<=1440)||!str(g.title,80).trim()){skipped++;continue}
+    const logs={};for(const[k,v]of Object.entries(g.logs&&typeof g.logs==='object'?g.logs:{}).slice(0,4000)){if(D(k)&&typeof v==='number'&&isFinite(v)&&v>0&&v<=1440)logs[k]=v;else skipped++}
+    const notes=[];for(const n of(Array.isArray(g.notes)?g.notes:[]).slice(0,5000)){const text=str(n&&n.text,2000).trim();if(n&&D(n.date)&&text)notes.push({id:str(n.id,40)||uid(),date:n.date,text,ts:typeof n.ts==='number'&&isFinite(n.ts)?n.ts:Date.now()});else skipped++}
+    const over={};for(const[k,v]of Object.entries(g.over&&typeof g.over==='object'?g.over:{}).slice(0,4000))if(D(k)&&typeof v==='boolean')over[k]=v;
+    const days=Array.isArray(g.days)?[...new Set(g.days.filter(x=>Number.isInteger(x)&&x>=0&&x<=6))]:ALL;
+    out.push({id:typeof g.id==='string'&&/^[\w-]{1,40}$/.test(g.id)?g.id:uid(),title:str(g.title,80).trim(),category:str(g.category,40).trim(),start:g.start,end:g.end,target:Math.round(g.target),days:days.length?days:ALL,over,color:typeof g.color==='string'&&/^#[0-9a-f]{6}$/i.test(g.color)?g.color:PAL[out.length%PAL.length],logs,notes,draft:str(g.draft,300)})}
+  return{goals:out,skipped}}
+async function pickFile(f){if(!f)return;S.pending=null;S.fileErr='';S.msg=null;S.armRep=false;
+  if(f.size>5*1024*1024)S.fileErr='That file is over 5 MB, so it isn’t a Focus tracker backup.';
+  else try{const r=vet(JSON.parse(await f.text()));if(r.goals.length)S.pending={...r,name:f.name};else S.fileErr='No valid goals were found in that file.'}catch(e){S.fileErr='That file isn’t valid JSON.'}
+  render()}
+async function dl(name,data){if(!DL)return;try{await DL.save({filename:name,data});S.msg={t:'ok',m:`Saved ${name}.`}}catch(e){const c=e&&e.code;S.msg={t:'bad',m:c==='declined'?'Download cancelled.':c==='host_unavailable'?'This app can’t save files. Open the page in a browser or on a computer.':'Couldn’t save the file.'}}render()}
+function fileSection(){const P=S.pending;
+  const dls=DL?`<div class="row"><button class="ghost" data-act="dlJson">Download backup (.json)</button></div><div class="row"><select class="in" id="scope" aria-label="Which goals to export" style="width:auto;max-width:100%"><option value="all">All goals</option>${S.goals.map(g=>`<option value="${esc(g.id)}" ${S.scope===g.id?'selected':''}>${esc(g.title)}</option>`).join('')}</select><button class="ghost" data-act="dlTime">Export logged time (.csv)</button><button class="ghost" data-act="dlNotes">Export notes (.csv)</button></div>`:'<p class="muted" style="margin:0">File downloads aren’t available in this view. You can still import a file below, or copy and paste.</p>';
+  let prev='';if(P){const tn=P.goals.reduce((a,g)=>a+g.notes.length,0),td=P.goals.reduce((a,g)=>a+Object.keys(g.logs).length,0);
+    prev=`<div class="card" style="margin:0;background:var(--bg)"><b>${esc(P.name)}</b> passed validation: ${pl(P.goals.length,'goal')}, ${pl(td,'logged day')}, ${pl(tn,'note')}.${P.skipped?` ${pl(P.skipped,'item')} didn’t look valid and will be left out.`:''}<ul style="margin:8px 0;padding-left:20px">${P.goals.slice(0,8).map(g=>`<li>${esc(g.title)} (${fmtDate(g.start)} to ${fmtDate(g.end)})</li>`).join('')}${P.goals.length>8?`<li>and ${P.goals.length-8} more</li>`:''}</ul><p class="muted" style="margin:0 0 10px">Running timers in the file are not imported. Nothing changes until you choose below. Replacing can’t be undone, so download a backup first if you want to keep your current goals.</p><div class="row"><button class="prim" style="width:auto;padding:10px 20px" data-act="impReplace">${S.armRep?`Confirm: delete my ${pl(S.goals.length,'current goal')} and import`:'Replace all current goals'}</button><button class="ghost" data-act="impAdd">Add alongside current goals</button><button class="ghost" data-act="impCancel">Cancel</button></div></div>`}
+  return `<h2 style="margin:0">Files</h2>${dls}<div><label for="bk-file">Import a backup file (.json)</label><input class="in" type="file" id="bk-file" accept=".json,application/json"></div>${S.fileErr?`<div class="fmsg bad" role="alert">${esc(S.fileErr)}</div>`:''}${prev}${S.msg?`<div class="fmsg ${S.msg.t}" role="status">${esc(S.msg.m)}</div>`:''}`}
+function backupView(){return `<div class="card form"><h1>Backup and restore</h1><p class="muted" style="margin:0">Your goals, dates, timers and notes are saved in this browser on this device. There is no account or server, so clearing site data deletes them. Export a file or copy the text at the bottom to keep a backup, and import or paste it to restore here or on another device.</p>${fileSection()}<h2 style="margin:0">Copy and paste</h2><textarea class="in" id="bk" rows="8" aria-label="Backup data" spellcheck="false">${esc(JSON.stringify({v:1,goals:S.goals}))}</textarea><div class="err" role="alert"></div><div class="row"><button class="ghost" data-act="copyBk">Select and copy</button><button class="prim" style="width:auto;padding:10px 22px" data-act="restore">Restore from text</button><button class="ghost" data-act="cancel">Close</button></div></div>`}
 function render(){
   const root=$('#main'),g=cur();banner();
   if(!g&&!S.editing)S.editing='new';
@@ -235,7 +267,15 @@ document.addEventListener('click',e=>{
   else if(a==='cancel'){S.editing=null;S.err='';S.confirmDel=false;render()}
   else if(a==='new'){S.editing='new';S.err='';render()}
   else if(a==='edit'){S.editing='edit';S.err='';render()}
-  else if(a==='backup'){S.editing='backup';S.err='';S.armed=false;render()}
+  else if(a==='backup'){S.editing='backup';S.err='';S.armed=false;S.pending=null;S.armRep=false;S.msg=null;S.fileErr='';S.scope='all';render()}
+  else if(a==='dlJson')dl(`focus-tracker-backup-${today()}.json`,JSON.stringify({app:'focus-tracker',v:1,exported:new Date().toISOString(),goals:S.goals},null,2));
+  else if(a==='dlTime'||a==='dlNotes'){const t=a==='dlTime',c=(t?timeCSV:notesCSV)(scoped());if(c)dl(`focus-tracker-${t?'time':'notes'}-${today()}.csv`,c);else{S.msg={t:'bad',m:t?'There’s no logged time to export yet.':'There are no notes to export yet.'};render()}}
+  else if(a==='impCancel'){S.pending=null;S.armRep=false;render()}
+  else if(a==='impAdd'||a==='impReplace'){const P=S.pending;if(!P)return;
+    if(a==='impReplace'&&!S.armRep){S.armRep=true;render();return}
+    const n=P.goals.length;
+    if(a==='impReplace')S.goals=P.goals;else{const ids=new Set(S.goals.map(x=>x.id));S.goals=S.goals.concat(P.goals.map(x=>ids.has(x.id)?{...x,id:uid()}:x))}
+    S.active=S.goals[S.goals.length-n].id;S.date=null;S.draft=cur().draft||'';S.pending=null;S.armRep=false;S.msg={t:'ok',m:`Imported ${pl(n,'goal')}.`};save();render()}
   else if(a==='copyBk'){const el=$('#bk');el.select();try{navigator.clipboard&&navigator.clipboard.writeText(el.value).catch(()=>{})}catch(x){}}
   else if(a==='restore'){let d;try{d=JSON.parse($('#bk').value)}catch(x){return fail('That text isn’t valid backup data.')}
     const gs=clean(d);if(!gs.length)return fail('No goals were found in that text.');
@@ -266,7 +306,9 @@ setInterval(()=>{const g=cur();if(!g||S.editing||tstate(g).status!=='running')re
   [['l-ring',fRing(g,s)],['l-prog',fProg(g,s,sel)],['l-day',fDay(g,s,sel)],['l-streak',fStreak(g,s)],['l-goal',fGoal(g,s)]].forEach(([i,h])=>{const el=document.getElementById(i);if(el)el.innerHTML=h})},1000);
 addEventListener('pagehide',save);
 addEventListener('storage',e=>{if(e.key!==KEY)return;load();if(!S.goals.find(g=>g.id===S.active))S.active=S.goals[0]?S.goals[0].id:null;S.draft=cur()&&cur().draft||'';if(!S.editing)render()});
+document.addEventListener('change',e=>{if(e.target.id==='bk-file')pickFile(e.target.files&&e.target.files[0]);if(e.target.id==='scope')S.scope=e.target.value});
 load();if(!S.goals.find(g=>g.id===S.active))S.active=S.goals[0]?S.goals[0].id:null;S.draft=cur()&&cur().draft||'';render();
+if(window.claude&&claude.use)claude.use('downloads').then(m=>{DL=m;if(S.editing==='backup')render()}).catch(()=>{});
 </script>
 </body>
 </html>
