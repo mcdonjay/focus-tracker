@@ -27,6 +27,11 @@ button,input,textarea{font:inherit;color:inherit}
 .nm{flex:1;min-width:0}.gi b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gi small,.hrs{color:var(--muted);font-size:.8rem;white-space:nowrap}
 .add{margin-top:auto;background:none;border:0;color:var(--ink);text-align:left;padding:12px 10px;cursor:pointer;border-radius:10px}.add:hover{background:var(--btn)}
+.fh{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;border-top:1px solid var(--line);margin-top:10px;padding:12px 10px 8px;color:var(--muted);font-weight:600;font-size:.85rem;cursor:pointer;text-align:left}
+.fh small{margin-left:auto;background:var(--btn);border-radius:99px;padding:0 8px}
+.gi.fin .nm,.gi.fin .dt{opacity:.6}
+.head{flex-wrap:wrap}.hb{display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:900px){.fh{width:auto;border-top:0;margin:0;padding:10px;white-space:nowrap}}
 .main{padding:20px 24px 44px;min-width:0}
 .pill{display:inline-flex;align-items:center;gap:7px;background:var(--btn);border:1px solid var(--line);border-radius:99px;padding:3px 12px;font-size:.82rem}
 .head{display:flex;align-items:center;gap:16px;margin:12px 0 18px}
@@ -107,8 +112,8 @@ textarea.in{min-height:92px;resize:vertical}
 const KEY='goal-tracker-v1',PAL=['#2ee6b6','#4c8dff','#a259ff','#ffa94d','#ff5c8a','#f2d14b'];
 const S={goals:[],active:null,editing:null,date:null,mins:'',draft:'',err:'',confirmDel:false};
 function clean(d){const a=Array.isArray(d)?d:d&&d.goals,D=/^\d{4}-\d{2}-\d{2}$/;return(Array.isArray(a)?a:[]).filter(g=>g&&typeof g==='object'&&g.id&&g.title&&D.test(g.start)&&D.test(g.end)&&g.target>0).map(g=>({...g,logs:g.logs&&typeof g.logs==='object'?g.logs:{},notes:Array.isArray(g.notes)?g.notes:[]}))}
-function load(){try{const r=localStorage.getItem(KEY);if(r){const d=JSON.parse(r);S.goals=clean(d);S.active=d.active}}catch(e){S.loadErr=true}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify({v:1,goals:S.goals,active:S.active}));S.saveErr=false}catch(e){S.saveErr=true}banner()}
+function load(){try{const r=localStorage.getItem(KEY);if(r){const d=JSON.parse(r);S.goals=clean(d);S.active=d.active;S.showDone=!!d.showDone}}catch(e){S.loadErr=true}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({v:1,goals:S.goals,active:S.active,showDone:!!S.showDone}));S.saveErr=false}catch(e){S.saveErr=true}banner()}
 let tmr;const saveSoon=()=>{clearTimeout(tmr);tmr=setTimeout(save,400)};
 function banner(){const b=$('#bn');if(!b)return;const m=S.saveErr?'Your browser is blocking storage, so changes can’t be saved and will be lost when you close this tab. Open Backup and restore to copy your data.':S.loadErr?'Your saved data couldn’t be read, so you’re starting fresh.':'';b.textContent=m;b.className=m?'bn':''}
 const $=s=>document.querySelector(s);
@@ -146,7 +151,8 @@ function st(g){const t=today(),T=tstate(g),m={...g.logs};if(T.status!=='idle')m[
   let wk=0,wT=0;for(let i=0;i<7;i++){const x=addDays(t,-i);if(x>=g.start&&x<=g.end){wk+=m[x]||0;wT+=tgt(g,x)}}
   return{t,m,days,A,total,logged,toward,extra:logged-toward,due,streak:run,best,wk,wT}}
 
-function sideHTML(){return `<h3>Your goals</h3>${S.goals.map(x=>{const s=st(x);return `<button class="gi ${x.id===S.active&&S.editing!=='new'?'on':''}" data-act="pickGoal" data-id="${x.id}"><i class="dt" style="background:${gcolor(x)}"></i><span class="nm"><b>${esc(x.title)}</b><small>${tstate(x).status==='running'?'Session running':esc(x.category||'Goal')}</small></span><span class="hrs">${fmtH(s.toward)} / ${fmtH(s.total)}</span></button>`}).join('')||'<p class="muted" style="margin:6px 10px">No goals yet.</p>'}<button class="add" data-act="new"><b>+</b>&nbsp; Add goal</button><button class="add" style="margin-top:0" data-act="backup">Backup and restore</button>`}
+const done=g=>g.status==='completed'||g.status==='archived';
+function sideHTML(){const gi=x=>{const s=st(x);return `<button class="gi ${x.id===S.active&&S.editing!=='new'?'on':''}${done(x)?' fin':''}" data-act="pickGoal" data-id="${x.id}"><i class="dt" style="background:${gcolor(x)}"></i><span class="nm"><b>${esc(x.title)}</b><small>${done(x)?(x.status==='completed'?'Completed':'Archived')+(x.category?' · '+esc(x.category):''):tstate(x).status==='running'?'Session running':esc(x.category||'Goal')}</small></span><span class="hrs">${fmtH(s.toward)} / ${fmtH(s.total)}</span></button>`};const liv=S.goals.filter(x=>!done(x)),fin=S.goals.filter(done);return `<h3>Your goals</h3>${liv.map(gi).join('')||`<p class="muted" style="margin:6px 10px">${fin.length?'No active goals.':'No goals yet.'}</p>`}${fin.length?`<button class="fh" data-act="toggleDone" aria-expanded="${S.showDone?'true':'false'}"><span aria-hidden="true">${S.showDone?'▾':'▸'}</span> Finished goals <small>${fin.length}</small></button>${S.showDone?fin.map(gi).join(''):''}`:''}<button class="add" data-act="new"><b>+</b>&nbsp; Add goal</button><button class="add" style="margin-top:0" data-act="backup">Backup and restore</button>`}
 
 function formView(g){const t=today();return `<div class="card form"><h1>${g?'Edit goal':'Set a goal'}</h1>
 <div><label for="f-title">What do you want to achieve?</label><input class="in" id="f-title" maxlength="80" placeholder="Learn Blender 3D" value="${esc(g?g.title:'')}"></div>
@@ -160,7 +166,7 @@ function formView(g){const t=today();return `<div class="card form"><h1>${g?'Edi
 function fRing(g,s){const tot=s.m[s.t]||0,dt=tgt(g,s.t),C1=2*Math.PI*46,C2=2*Math.PI*41,f=dt?Math.min(tot/dt,1):0,x=dt?Math.min(Math.max(tot-dt,0)/dt,1):(tot>0?1:0);
   return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="var(--track)" stroke-width="1.6"/><circle cx="50" cy="50" r="46" fill="none" stroke="var(--acc)" stroke-width="2" stroke-dasharray="${f*C1} ${C1}" transform="rotate(-90 50 50)"/><circle cx="50" cy="50" r="41" fill="none" stroke="var(--extra)" stroke-width="2" stroke-dasharray="${x*C2} ${C2}" transform="rotate(-90 50 50)"/></svg><div><div class="muted">Current session</div><div class="clk" role="timer">${clock(elapsedMs(g))}</div><div class="muted">Elapsed time</div></div>`}
 
-function ctl(g){const T=tstate(g),ok=today()>=g.start&&today()<=g.end,run=T.status==='running',pa=T.status==='paused';
+function ctl(g){const T=tstate(g),ok=today()>=g.start&&today()<=g.end&&!done(g),run=T.status==='running',pa=T.status==='paused';
   const b=(a,l,i,big,dis)=>`<button class="cb ${big?'big':''}" data-act="${a}" ${dis?'disabled':''}><span>${i}</span>${l}</button>`;
   return `<div class="ctl">${b(pa?'tResume':'tStart',pa?'Resume':'Start',PLAY,!run,run||(T.status==='idle'&&!ok))}${b('tPause','Pause',PAUSE,run,!run)}${b('tStop','Stop',STOP,false,T.status==='idle')}</div>`}
 
@@ -203,7 +209,7 @@ function vet(d){const a=Array.isArray(d)?d:d&&Array.isArray(d.goals)?d.goals:nul
     const notes=[];for(const n of(Array.isArray(g.notes)?g.notes:[]).slice(0,5000)){const text=str(n&&n.text,2000).trim();if(n&&D(n.date)&&text)notes.push({id:str(n.id,40)||uid(),date:n.date,text,ts:typeof n.ts==='number'&&isFinite(n.ts)?n.ts:Date.now()});else skipped++}
     const over={};for(const[k,v]of Object.entries(g.over&&typeof g.over==='object'?g.over:{}).slice(0,4000))if(D(k)&&typeof v==='boolean')over[k]=v;
     const days=Array.isArray(g.days)?[...new Set(g.days.filter(x=>Number.isInteger(x)&&x>=0&&x<=6))]:ALL;
-    out.push({id:typeof g.id==='string'&&/^[\w-]{1,40}$/.test(g.id)?g.id:uid(),title:str(g.title,80).trim(),category:str(g.category,40).trim(),start:g.start,end:g.end,target:Math.round(g.target),days:days.length?days:ALL,over,color:typeof g.color==='string'&&/^#[0-9a-f]{6}$/i.test(g.color)?g.color:PAL[out.length%PAL.length],logs,notes,draft:str(g.draft,300)})}
+    out.push({id:typeof g.id==='string'&&/^[\w-]{1,40}$/.test(g.id)?g.id:uid(),title:str(g.title,80).trim(),category:str(g.category,40).trim(),start:g.start,end:g.end,target:Math.round(g.target),days:days.length?days:ALL,over,color:typeof g.color==='string'&&/^#[0-9a-f]{6}$/i.test(g.color)?g.color:PAL[out.length%PAL.length],logs,notes,draft:str(g.draft,300),status:g.status==='completed'||g.status==='archived'?g.status:'active'})}
   return{goals:out,skipped}}
 async function pickFile(f){if(!f)return;S.pending=null;S.fileErr='';S.msg=null;S.armRep=false;
   if(f.size>5*1024*1024)S.fileErr='That file is over 5 MB, so it isn’t a Focus tracker backup.';
@@ -222,17 +228,17 @@ function render(){
   $('#side').innerHTML=sideHTML();
   if(S.editing){root.innerHTML=S.editing==='backup'?backupView():formView(S.editing==='edit'?g:null);return}
   const s=st(g),t=s.t,sel=selDate(g,t),T=tstate(g),ok=t>=g.start&&t<=g.end;
-  const pt=T.status==='running'?'In progress':T.status==='paused'?'Paused':t<g.start?'Not started':t>g.end?'Ended':'Ready';
+  const pt=done(g)?(g.status==='completed'?'Completed':'Archived'):T.status==='running'?'In progress':T.status==='paused'?'Paused':t<g.start?'Not started':t>g.end?'Ended':'Ready';
   const pc=T.status==='running'?'var(--acc)':T.status==='paused'?'#ffa94d':'var(--muted)';
-  const run=T.status==='running'?`<i class="dt" style="background:var(--acc)"></i>Session running since ${new Date(T.since||T.startedAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}`:T.status==='paused'?'Session paused':ok?'No session running':'Today is outside this goal’s dates';
+  const run=T.status==='running'?`<i class="dt" style="background:var(--acc)"></i>Session running since ${new Date(T.since||T.startedAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}`:T.status==='paused'?'Session paused':done(g)?`This goal is ${g.status}. Reopen it to start a session.`:ok?'No session running':'Today is outside this goal’s dates';
   let cells='';
   for(let i=0;i<s.days;i++){const ds=addDays(g.start,i),m=s.m[ds]||0,c=[];
     const dt=tgt(g,ds);if(ds>t&&m===0)c.push(dt?'future':'off');else c.push(m>0&&m>=dt+0.5?'extra':dt&&m>=dt?'met':m>0?'part':dt?'':'off');
     if(ds===t)c.push('today');if(ds===sel)c.push('sel');
     cells+=`<button class="${c.join(' ')}" data-act="pick" data-d="${ds}" title="${fmtDate(ds)}: ${fmtMin(m)}${act(g,ds)?'':' (rest day)'}" aria-label="${fmtDate(ds)}, ${fmtMin(m)} logged${act(g,ds)?'':', rest day'}"></button>`}
   const notes=[...g.notes].sort((a,b)=>b.ts-a.ts).map(n=>`<div class="note"><header><span>${fmtDate(n.date)}</span><button data-act="delNote" data-id="${n.id}">Delete</button></header><p>${esc(n.text)}</p></div>`).join('');
-  root.innerHTML=`<span class="pill"><i class="dt" style="background:${pc}"></i>${pt}</span>
-<div class="head"><div class="tile" style="background:${gcolor(g)}">${esc(g.title.trim().charAt(0).toUpperCase())}</div><div style="flex:1;min-width:0"><h1>${esc(g.title)}</h1><div class="muted">${esc(g.category||'Goal')} · ${fmtDate(g.start)} to ${fmtDate(g.end)}${(g.days||ALL).length<7?' · Tracks '+DN.filter(([n,v])=>(g.days||ALL).includes(v)).map(x=>x[0]).join(', '):''}</div></div><button class="ghost" data-act="edit">Edit goal</button></div>
+  const fl=S.flash;S.flash='';root.innerHTML=`${fl?`<div class="fmsg ok" role="status" style="margin-bottom:8px">${esc(fl)}</div>`:''}<span class="pill"><i class="dt" style="background:${pc}"></i>${pt}</span>
+<div class="head"><div class="tile" style="background:${gcolor(g)}">${esc(g.title.trim().charAt(0).toUpperCase())}</div><div style="flex:1;min-width:0"><h1>${esc(g.title)}</h1><div class="muted">${esc(g.category||'Goal')} · ${fmtDate(g.start)} to ${fmtDate(g.end)}${(g.days||ALL).length<7?' · Tracks '+DN.filter(([n,v])=>(g.days||ALL).includes(v)).map(x=>x[0]).join(', '):''}</div></div><div class="hb">${done(g)?'<button class="ghost" data-act="reopen">Reopen goal</button>':'<button class="ghost" data-act="complete">Mark completed</button><button class="ghost" data-act="archive">Archive</button>'}<button class="ghost" data-act="edit">Edit goal</button></div></div>
 <div class="two"><section class="card tcard"><div class="ringw" id="l-ring">${fRing(g,s)}</div>${ctl(g)}<div class="srun">${run}</div><p class="muted" style="margin:10px 0 0">The ring tracks today: green up to your target, pink for extra time. The timer never stops at the target.</p></section>
 <section class="card"><h2>Session notes</h2><textarea class="in" id="note" maxlength="300" placeholder="What did you work on? What got in the way?" aria-label="Note for ${fmtDate(sel)}">${esc(S.draft)}</textarea><div class="cnt"><span id="cnt">${S.draft.length}</span> / 300 · saves to ${fmtDate(sel)}</div><button class="prim" data-act="addNote">Save note</button>
 <div class="nl">${notes||'<p class="muted">No notes yet.</p>'}</div>
@@ -284,9 +290,15 @@ document.addEventListener('click',e=>{
   else if(a==='pickGoal'){S.active=b.dataset.id;S.editing=null;S.date=null;S.draft=cur().draft||'';S.mins='';S.confirmDel=false;save();render()}
   else if(a==='del'){if(!S.confirmDel){S.confirmDel=true;render();return}
     S.goals=S.goals.filter(x=>x.id!==g.id);S.active=S.goals[0]?S.goals[0].id:null;S.draft=S.goals[0]&&S.goals[0].draft||'';S.editing=null;S.confirmDel=false;save();render()}
-  else if(a==='tStart'){g.timer={status:'running',accrued:0,startedAt:Date.now(),since:Date.now(),date:today()};save();render()}
+  else if(a==='complete'||a==='archive'){const T=g.timer;if(T){const min=elapsedMs(g)/60000;if(min>0)g.logs[T.date]=Math.round(((g.logs[T.date]||0)+min)*1000)/1000;g.timer=null}
+    g.status=a==='complete'?'completed':'archived';
+    const nx=S.goals.find(x=>!done(x));if(nx){S.active=nx.id;S.draft=nx.draft||'';S.date=null}else S.showDone=true;
+    S.flash=`“${g.title}” is now ${g.status} and moved to Finished goals. Nothing was deleted.`;save();render()}
+  else if(a==='reopen'){g.status='active';S.flash='Goal reopened. You can start a session again.';save();render()}
+  else if(a==='toggleDone'){S.showDone=!S.showDone;save();render()}
+  else if(a==='tStart'){if(done(g))return;g.timer={status:'running',accrued:0,startedAt:Date.now(),since:Date.now(),date:today()};save();render()}
   else if(a==='tPause'){const T=g.timer;T.accrued+=Date.now()-T.startedAt;T.startedAt=null;T.status='paused';save();render()}
-  else if(a==='tResume'){const T=g.timer;T.startedAt=Date.now();T.status='running';save();render()}
+  else if(a==='tResume'){if(done(g))return;const T=g.timer;T.startedAt=Date.now();T.status='running';save();render()}
   else if(a==='tStop'){const T=g.timer,min=elapsedMs(g)/60000;if(min>0){g.logs[T.date]=Math.round(((g.logs[T.date]||0)+min)*1000)/1000;S.date=T.date}g.timer=null;save();render()}
   else if(a==='pick'){S.date=b.dataset.d;render()}
   else if(a==='add')addMins(Number(b.dataset.m));
