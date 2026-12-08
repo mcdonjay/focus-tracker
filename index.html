@@ -153,6 +153,10 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
 .ahead{color:var(--acc)}.behind{color:var(--extra)}
 @media (max-width:560px){.wk{grid-template-columns:1fr auto}.wb,.wv{grid-column:1/-1}.wp{grid-column:2;grid-row:1}}
 .tpl[aria-pressed="true"]{background:var(--acc);color:var(--onacc);border-color:transparent}
+html{-webkit-text-size-adjust:100%}
+@media (max-width:900px){.in,textarea.in{font-size:16px}.gi,.add,.fh{flex:none}}
+@media (max-width:420px){.main{padding:12px}.card{padding:16px;border-radius:22px}.pr{grid-template-columns:84px 1fr auto;gap:8px}.ctl{gap:22px}h1{font-size:1.6rem}.tile{width:48px;height:48px;font-size:1.4rem}.head{gap:12px}.hb{width:100%}.hb .ghost{flex:1}.scard{gap:14px}.scard .sep{display:none}.lg{gap:4px 12px}}
+@media (pointer:coarse){.grid button{width:30px;height:30px}.ghost,.prim{min-height:42px}.gi{padding:11px 10px}}
 </style>
 </head>
 <body>
@@ -184,7 +188,7 @@ const cur=()=>S.goals.find(g=>g.id===S.active)||null;
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const gcolor=g=>g.color||PAL[Math.max(0,S.goals.indexOf(g))%PAL.length];
 const tstate=g=>g.timer||{status:'idle',accrued:0,startedAt:null,date:null};
-const elapsedMs=g=>{const T=tstate(g);return T.status==='idle'?0:T.accrued+(T.status==='running'?Date.now()-T.startedAt:0)};
+const elapsedMs=g=>{const T=tstate(g);return T.status==='idle'?0:T.accrued+(T.status==='running'?Math.max(0,Date.now()-T.startedAt):0)};
 const selDate=(g,t)=>S.date&&S.date>=g.start&&S.date<=g.end?S.date:(t<g.start?g.start:t>g.end?g.end:t);
 const PLAY='<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',PAUSE='<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',STOP='<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
 const CLK='<svg viewBox="0 0 24 24" fill="none" stroke="var(--acc)" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
@@ -202,8 +206,9 @@ function st(g){const t=today(),T=tstate(g),m={...g.logs};if(T.status!=='idle')m[
   let wk=0,wT=0;for(let i=0;i<7;i++){const x=addDays(t,-i);if(x>=g.start&&x<=g.end){wk+=m[x]||0;wT+=tgt(g,x)}}
   return{t,m,days,A,total,logged,toward,extra:logged-toward,due,streak:run,best,wk,wT}}
 
+const NOG=['saveGoal','cancel','new','backup','copyBk','restore','pickGoal','tpl','dlJson','dlTime','dlNotes','impAdd','impReplace','impCancel'];
 const done=g=>g.status==='completed'||g.status==='archived';
-function sideHTML(){const gi=x=>{const s=st(x);return `<button class="gi ${x.id===S.active&&S.editing!=='new'?'on':''}${done(x)?' fin':''}" data-act="pickGoal" data-id="${x.id}"><i class="dt" style="background:${gcolor(x)}"></i><span class="nm"><b>${esc(x.title)}</b><small>${done(x)?(x.status==='completed'?'Completed':'Archived')+(x.category?' · '+esc(x.category):''):tstate(x).status==='running'?'Session running':esc(x.category||'Goal')}</small></span><span class="hrs">${fmtH(s.toward)} / ${fmtH(s.total)}</span></button>`};const liv=S.goals.filter(x=>!done(x)),fin=S.goals.filter(done);return `<h3>Your goals</h3>${liv.map(gi).join('')||`<p class="muted" style="margin:6px 10px">${fin.length?'No active goals.':'No goals yet.'}</p>`}${fin.length?`<button class="fh" data-act="toggleDone" aria-expanded="${S.showDone?'true':'false'}"><span aria-hidden="true">${S.showDone?'▾':'▸'}</span> Finished goals <small>${fin.length}</small></button>${S.showDone?fin.map(gi).join(''):''}`:''}<button class="add" data-act="new"><b>+</b>&nbsp; Add goal</button><button class="add" style="margin-top:0" data-act="backup">Backup and restore</button>`}
+function sideHTML(){const gi=x=>{const s=st(x);return `<button class="gi ${x.id===S.active&&S.editing!=='new'?'on':''}${done(x)?' fin':''}" data-act="pickGoal" data-id="${esc(x.id)}"><i class="dt" style="background:${gcolor(x)}"></i><span class="nm"><b>${esc(x.title)}</b><small>${done(x)?(x.status==='completed'?'Completed':'Archived')+(x.category?' · '+esc(x.category):''):tstate(x).status==='running'?'Session running':tstate(x).status==='paused'?'Session paused':esc(x.category||'Goal')}</small></span><span class="hrs" data-hrs="${esc(x.id)}">${fmtH(s.toward)} / ${fmtH(s.total)}</span></button>`};const liv=S.goals.filter(x=>!done(x)),fin=S.goals.filter(done);return `<h3>Your goals</h3>${liv.map(gi).join('')||`<p class="muted" style="margin:6px 10px">${fin.length?'No active goals.':'No goals yet.'}</p>`}${fin.length?`<button class="fh" data-act="toggleDone" aria-expanded="${S.showDone?'true':'false'}"><span aria-hidden="true">${S.showDone?'▾':'▸'}</span> Finished goals <small>${fin.length}</small></button>${S.showDone?fin.map(gi).join(''):''}`:''}<button class="add" data-act="new"><b>+</b>&nbsp; Add goal</button><button class="add" style="margin-top:0" data-act="backup">Backup and restore</button>`}
 
 const TPL={sprint:{n:'Daily sprint',title:'Daily sprint',len:14,min:25,days:ALL,note:'14 days, 25 minutes every day. A short burst to build momentum.'},
   weekday:{n:'Weekday habit',title:'Weekday habit',len:56,min:30,days:[1,2,3,4,5],note:'8 weeks, 30 minutes Monday to Friday. Weekends are rest days.'},
@@ -217,7 +222,7 @@ function formView(g){const t=today();return `<div class="card form"><h1>${g?'Edi
 <div><div style="font-weight:600;font-size:.9rem;margin-bottom:5px">Days you plan to track</div><div class="chips">${DN.map(([n,v])=>`<label class="chip"><input type="checkbox" class="wd" value="${v}" ${(g?g.days||ALL:ALL).includes(v)?'checked':''}>${n}</label>`).join('')}</div><div class="muted" style="margin-top:6px">Other days are rest days. They never break your streak, and time logged on them counts as extra.</div></div>
 <div><label for="f-target">Daily time target (minutes)</label><input class="in" type="number" id="f-target" min="1" max="1440" value="${g?g.target:30}"></div>
 <div class="err" role="alert">${esc(S.err)}</div>
-<div class="row"><button class="prim" style="width:auto;padding:10px 22px" data-act="saveGoal">Save goal</button>${S.goals.length?'<button class="ghost" data-act="cancel">Cancel</button>':''}${g?`<button class="ghost danger" data-act="del">${S.confirmDel?'Confirm: delete goal and all logs':'Delete goal'}</button>`:''}</div></div>`}
+<div class="row"><button class="prim" style="width:auto;padding:10px 22px" data-act="saveGoal">Save goal</button>${S.goals.length?'<button class="ghost" data-act="cancel">Cancel</button>':''}${g?`<button class="ghost danger" data-act="del">${S.confirmDel?(g.timer?'Confirm: delete goal, all logs and the running session':'Confirm: delete goal and all logs'):'Delete goal'}</button>`:''}</div></div>`}
 
 function fRing(g,s){const tot=s.m[s.t]||0,dt=tgt(g,s.t),C1=2*Math.PI*46,C2=2*Math.PI*41,f=dt?Math.min(tot/dt,1):0,x=dt?Math.min(Math.max(tot-dt,0)/dt,1):(tot>0?1:0);
   return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="var(--track)" stroke-width="1.6"/><circle cx="50" cy="50" r="46" fill="none" stroke="var(--acc)" stroke-width="2" stroke-dasharray="${f*C1} ${C1}" transform="rotate(-90 50 50)"/><circle cx="50" cy="50" r="41" fill="none" stroke="var(--extra)" stroke-width="2" stroke-dasharray="${x*C2} ${C2}" transform="rotate(-90 50 50)"/></svg><div><div class="muted">Current session</div><div class="clk" role="timer">${clock(elapsedMs(g))}</div><div class="muted">Elapsed time</div></div>`}
@@ -293,7 +298,7 @@ function fWrows(W){const mx=Math.max(1,...W.rows.map(r=>Math.max(r.plan,r.tw+r.e
   return W.rows.map(r=>`<div class="wk${r.cur?' cur':''}${r.fut?' fut':''}"><span class="wl">${fmtRange(r.a,r.b)}${r.cur?'<em>This week</em>':''}</span><div class="wb"><div class="in3"><i style="width:${p(r.tw)}%"></i><i class="x" style="width:${p(r.ex)}%"></i></div>${r.plan?`<u class="mk" style="left:${p(r.plan)}%"></u>`:''}</div><span class="wv">${r.plan?`${fmtMin(r.tw)} of ${fmtMin(r.plan)}`:'Rest week'}${r.ex>=0.5?` <b class="x">+${fmtMin(r.ex)}</b>`:''}</span><span class="wp ${pcls(r.pace)}">${pv(r.pace)}</span></div>`).join('')}
 function render(){
   const root=$('#main'),g=cur();banner();
-  if(!g&&!S.editing)S.editing='new';
+  if(!g&&(!S.editing||S.editing==='edit'))S.editing='new';
   $('#side').innerHTML=sideHTML();
   if(S.editing){root.innerHTML=S.editing==='backup'?backupView():formView(S.editing==='edit'?g:null);return}
   const s=st(g),t=s.t,sel=selDate(g,t),T=tstate(g),ok=t>=g.start&&t<=g.end;
@@ -305,7 +310,7 @@ function render(){
     const dt=tgt(g,ds);if(ds>t&&m===0)c.push(dt?'future':'off');else c.push(m>0&&m>=dt+0.5?'extra':dt&&m>=dt?'met':m>0?'part':dt?'':'off');
     if(ds===t)c.push('today');if(ds===sel)c.push('sel');
     cells+=`<button class="${c.join(' ')}" data-act="pick" data-d="${ds}" title="${fmtDate(ds)}: ${fmtMin(m)}${act(g,ds)?'':' (rest day)'}" aria-label="${fmtDate(ds)}, ${fmtMin(m)} logged${act(g,ds)?'':', rest day'}"></button>`}
-  const notes=[...g.notes].sort((a,b)=>b.ts-a.ts).map(n=>`<div class="note"><header><span>${fmtDate(n.date)}</span><button data-act="delNote" data-id="${n.id}">Delete</button></header><p>${esc(n.text)}</p></div>`).join('');
+  const notes=[...g.notes].sort((a,b)=>b.ts-a.ts).map(n=>`<div class="note"><header><span>${fmtDate(n.date)}</span><button data-act="delNote" data-id="${esc(n.id)}">Delete</button></header><p>${esc(n.text)}</p></div>`).join('');
   const W=wkData(g,s);const fl=S.flash;S.flash='';root.innerHTML=`${fl?`<div class="fmsg ok" role="status" style="margin-bottom:8px">${esc(fl)}</div>`:''}<span class="pill"><i class="dt" style="background:${pc}"></i>${pt}</span>
 <div class="head"><div class="tile" style="background:${gcolor(g)}">${esc(g.title.trim().charAt(0).toUpperCase())}</div><div style="flex:1;min-width:0"><h1>${esc(g.title)}</h1><div class="muted">${esc(g.category||'Goal')} · ${fmtDate(g.start)} to ${fmtDate(g.end)}${(g.days||ALL).length<7?' · Tracks '+DN.filter(([n,v])=>(g.days||ALL).includes(v)).map(x=>x[0]).join(', '):''}</div></div><div class="hb">${done(g)?'<button class="ghost" data-act="reopen">Reopen goal</button>':'<button class="ghost" data-act="complete">Mark completed</button><button class="ghost" data-act="archive">Archive</button>'}<button class="ghost" data-act="edit">Edit goal</button></div></div>
 <div class="two"><section class="card tcard"><div class="ringw" id="l-ring">${fRing(g,s)}</div>${ctl(g)}<div class="srun">${run}</div><p class="muted" style="margin:10px 0 0">The ring tracks today: green up to your target, pink for extra time. The timer never stops at the target.</p></section>
@@ -319,27 +324,37 @@ function render(){
 <div class="card"><h2>Every day of the timeframe</h2><div class="grid">${cells}</div>
 <div class="lg" style="margin-bottom:14px"><span><i class="sq" style="background:var(--acc)"></i>Target met</span><span><i class="sq" style="background:var(--extra)"></i>Extra time past target</span><span><i class="sq" style="background:var(--track)"></i>Nothing logged</span><span><i class="sq" style="background:repeating-linear-gradient(45deg,transparent 0 2px,var(--muted) 2px 3px)"></i>Rest day</span></div>
 <div class="muted" style="margin-bottom:8px">Add time by hand to ${fmtDate(sel)}</div>
-<div class="row"><button class="ghost" data-act="add" data-m="15">+15m</button><button class="ghost" data-act="add" data-m="30">+30m</button><button class="ghost" data-act="add" data-m="60">+1h</button><input class="in" type="number" id="mins" min="1" placeholder="Minutes" aria-label="Minutes" style="width:110px" value="${esc(S.mins)}"><button class="ghost" data-act="addCustom">Add</button><button class="ghost" data-act="clearDay">Clear day</button><button class="ghost" data-act="toggleDay">${act(g,sel)?'Make it a rest day':'Track this day'}</button></div></div>`;
+<div class="row"><button class="ghost" data-act="add" data-m="15">+15m</button><button class="ghost" data-act="add" data-m="30">+30m</button><button class="ghost" data-act="add" data-m="60">+1h</button><input class="in" type="number" id="mins" min="1" max="1440" step="1" inputmode="numeric" placeholder="Minutes" aria-label="Minutes" style="width:110px" value="${esc(S.mins)}"><button class="ghost" data-act="addCustom">Add</button><button class="ghost" data-act="clearDay">Clear day</button><button class="ghost" data-act="toggleDay">${act(g,sel)?'Make it a rest day':'Track this day'}</button></div><div class="fmsg bad" id="mins-err" role="alert" style="margin-top:8px"></div></div>`;
   const wc=document.querySelector('.wk.cur'),ws=document.querySelector('.wk-scroll');if(wc&&ws)ws.scrollTop=Math.max(0,wc.offsetTop-44);
 }
 
-function fail(m){S.err=m;$('.err').textContent=m}
+function fail(m,sel){S.err=m;$('.err').textContent=m;const el=sel&&$(sel);if(el)el.focus()}
 function saveGoal(){
   const title=$('#f-title').value.trim(),category=$('#f-cat').value.trim(),start=$('#f-start').value,end=$('#f-end').value,target=Math.round(Number($('#f-target').value));
-  if(!title)return fail('Enter a goal.');
-  if(!start||!end)return fail('Choose a start and end date.');
-  if(end<start)return fail('The end date must be on or after the start date.');
-  if(!(target>=1))return fail('Enter a daily target of at least 1 minute.');
-  const days=[...document.querySelectorAll('.wd:checked')].map(x=>Number(x.value));if(!days.length)return fail('Pick at least one tracking day.');
-  if(S.editing==='edit')Object.assign(cur(),{title,category,start,end,target,days});
+  if(!title)return fail('Enter a goal.','#f-title');
+  const DR=/^\d{4}-\d{2}-\d{2}$/;if(!DR.test(start)||!DR.test(end)||iso(parse(start))!==start||iso(parse(end))!==end)return fail('Choose a valid start and end date.',DR.test(start)?'#f-end':'#f-start');
+  if(end<start)return fail('The end date must be on or after the start date.','#f-end');
+  if(diff(start,end)>3660)return fail('A goal can span at most 10 years. Choose an earlier end date.','#f-end');
+  if(!(target>=1&&target<=1440))return fail('Enter a daily target between 1 and 1440 minutes.','#f-target');
+  const days=[...document.querySelectorAll('.wd:checked')].map(x=>Number(x.value));if(!days.length)return fail('Pick at least one tracking day.','.wd');
+  if(S.editing==='edit'&&!cur())S.editing='new';
+  if(S.editing==='edit'){const g0=cur(),out=Object.keys(g0.logs).filter(d=>d<start||d>end),on=g0.notes.filter(n=>n.date<start||n.date>end).length,key=`${start}|${end}`;
+    if((out.length||on)&&S.rangeKey!==key){S.rangeKey=key;const mins=out.reduce((a,d)=>a+g0.logs[d],0);
+      return fail(`${out.length?out.length+' logged day'+(out.length===1?'':'s')+' ('+fmtMin(mins)+')':''}${out.length&&on?' and ':''}${on?on+' note'+(on===1?'':'s'):''} fall outside these dates. They stay saved but won’t count toward totals or show in the day grid. Press Save goal again to continue, or widen the dates.`)}
+    S.rangeKey=null;Object.assign(g0,{title,category,start,end,target,days})}
   else{const g={id:uid(),title,category,start,end,target,days,over:{},color:PAL[S.goals.length%PAL.length],logs:{},notes:[]};S.goals.push(g);S.active=g.id;S.date=null;S.draft=''}
   S.editing=null;S.err='';S.confirmDel=false;save();render();
 }
-function addMins(m){const g=cur(),d=selDate(g,today());g.logs[d]=(g.logs[d]||0)+m;S.date=d;save();render()}
+function minsErr(m){const e=$('#mins-err');if(e)e.textContent=m;return false}
+function addMins(m){const g=cur(),d=selDate(g,today());
+  if(!Number.isFinite(m)||m<1)return minsErr('Enter a whole number of minutes, 1 or more.');
+  if(m>1440)return minsErr('That’s more than a day. Enter 1,440 minutes or fewer.');
+  const have=st(g).m[d]||0;if(have+m>1440)return minsErr(`That would put ${fmtDate(d)} over 24 hours. ${fmtMin(Math.max(0,1440-have))} left that day.`);
+  g.logs[d]=(g.logs[d]||0)+m;S.date=d;S.mins='';save();render();return true}
 
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b||b.disabled)return;
-  const a=b.dataset.act,g=cur();
+  const a=b.dataset.act,g=cur();if(!g&&!NOG.includes(a)){render();return}
   if(a==='tpl'){const T=TPL[b.dataset.t];if(!T)return;const t0=today(),ti=$('#f-title'),ca=$('#f-cat');
     $('#f-start').value=t0;$('#f-end').value=addDays(t0,T.len-1);$('#f-target').value=T.min;
     document.querySelectorAll('.wd').forEach(c=>{c.checked=T.days.includes(Number(c.value))});
@@ -349,7 +364,7 @@ document.addEventListener('click',e=>{
   else if(a==='saveGoal')saveGoal();
   else if(a==='cancel'){S.editing=null;S.err='';S.confirmDel=false;render()}
   else if(a==='new'){S.editing='new';S.err='';render()}
-  else if(a==='edit'){S.editing='edit';S.err='';render()}
+  else if(a==='edit'){S.editing='edit';S.err='';S.rangeKey=null;render()}
   else if(a==='backup'){S.editing='backup';S.err='';S.armed=false;S.pending=null;S.armRep=false;S.msg=null;S.fileErr='';S.scope='all';render()}
   else if(a==='dlJson')dl(`focus-tracker-backup-${today()}.json`,JSON.stringify({app:'focus-tracker',v:1,exported:new Date().toISOString(),goals:S.goals},null,2));
   else if(a==='dlTime'||a==='dlNotes'){const t=a==='dlTime',c=(t?timeCSV:notesCSV)(scoped());if(c)dl(`focus-tracker-${t?'time':'notes'}-${today()}.csv`,c);else{S.msg={t:'bad',m:t?'There’s no logged time to export yet.':'There are no notes to export yet.'};render()}}
@@ -373,28 +388,31 @@ document.addEventListener('click',e=>{
     S.flash=`“${g.title}” is now ${g.status} and moved to Finished goals. Nothing was deleted.`;save();render()}
   else if(a==='reopen'){g.status='active';S.flash='Goal reopened. You can start a session again.';save();render()}
   else if(a==='toggleDone'){S.showDone=!S.showDone;save();render()}
-  else if(a==='tStart'){if(done(g))return;g.timer={status:'running',accrued:0,startedAt:Date.now(),since:Date.now(),date:today()};save();render()}
-  else if(a==='tPause'){const T=g.timer;T.accrued+=Date.now()-T.startedAt;T.startedAt=null;T.status='paused';save();render()}
-  else if(a==='tResume'){if(done(g))return;const T=g.timer;T.startedAt=Date.now();T.status='running';save();render()}
-  else if(a==='tStop'){const T=g.timer,min=elapsedMs(g)/60000;if(min>0){g.logs[T.date]=Math.round(((g.logs[T.date]||0)+min)*1000)/1000;S.date=T.date}g.timer=null;save();render()}
+  else if(a==='tStart'){if(done(g)||(g.timer&&g.timer.status!=='idle')){render();return}g.timer={status:'running',accrued:0,startedAt:Date.now(),since:Date.now(),date:today()};save();render()}
+  else if(a==='tPause'){const T=g.timer;if(!T||T.status!=='running'){render();return}T.accrued+=Math.max(0,Date.now()-T.startedAt);T.startedAt=null;T.status='paused';save();render()}
+  else if(a==='tResume'){if(done(g))return;const T=g.timer;if(!T||T.status!=='paused'){render();return}T.startedAt=Date.now();T.status='running';save();render()}
+  else if(a==='tStop'){const T=g.timer,min=elapsedMs(g)/60000;if(min>0&&T){const tot=(g.logs[T.date]||0)+min;g.logs[T.date]=Math.min(1440,Math.round(tot*1000)/1000);S.date=T.date;if(tot>1440)S.flash='That session ran past 24 hours, so the day was capped at 24 hours.'}g.timer=null;save();render()}
   else if(a==='pick'){S.date=b.dataset.d;render()}
   else if(a==='add')addMins(Number(b.dataset.m));
-  else if(a==='addCustom'){const m=Math.round(Number(S.mins));if(m>=1){S.mins='';addMins(m)}else $('#mins').focus()}
-  else if(a==='clearDay'){delete g.logs[selDate(g,today())];save();render()}
+  else if(a==='addCustom'){const raw=String(S.mins).trim();if(!raw){minsErr('Enter the minutes to add.');$('#mins').focus();return}const n=Number(raw);if(!Number.isInteger(n)||n<1){minsErr('Enter a whole number of minutes, 1 or more.');$('#mins').focus();return}addMins(n)}
+  else if(a==='clearDay'){const d=selDate(g,today());if(!g.logs[d]){minsErr('Nothing is logged on '+fmtDate(d)+'.');return}
+    if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Confirm: clear this day';setTimeout(()=>{if(b.isConnected){b.dataset.arm='';b.textContent='Clear day'}},4000);return}
+    delete g.logs[d];save();render()}
   else if(a==='toggleDay'){const d=selDate(g,today()),def=(g.days||ALL).includes(parse(d).getDay()),want=!act(g,d);g.over=g.over||{};if(want===def)delete g.over[d];else g.over[d]=want;save();render()}
   else if(a==='addNote'){const text=S.draft.trim();if(!text){$('#note').focus();return}
     g.notes.push({id:uid(),date:selDate(g,today()),text,ts:Date.now()});S.draft='';g.draft='';save();render()}
   else if(a==='delNote'){g.notes=g.notes.filter(n=>n.id!==b.dataset.id);save();render()}
 });
 document.addEventListener('input',e=>{
-  if(e.target.id==='mins')S.mins=e.target.value;
+  if(e.target.id==='mins'){S.mins=e.target.value;const me=$('#mins-err');if(me)me.textContent=''}
   if(e.target.id==='note'){S.draft=e.target.value;$('#cnt').textContent=S.draft.length;const g=cur();if(g){g.draft=S.draft;saveSoon()}}
 });
-setInterval(()=>{const g=cur();if(!g||S.editing||tstate(g).status!=='running')return;
+setInterval(()=>{S.goals.forEach(x=>{if(tstate(x).status==='running'){const e=document.querySelector('[data-hrs="'+CSS.escape(String(x.id))+'"]');if(e){const q=st(x);e.textContent=fmtH(q.toward)+' / '+fmtH(q.total)}}});const g=cur();if(!g||S.editing||tstate(g).status!=='running')return;
   const s=st(g),sel=selDate(g,s.t);
   [['l-ring',fRing(g,s)],['l-prog',fProg(g,s,sel)],['l-day',fDay(g,s,sel)],['l-streak',fStreak(g,s)],['l-wsum',fWsum(wkData(g,s))],['l-wrows',fWrows(wkData(g,s))],['l-goal',fGoal(g,s)]].forEach(([i,h])=>{const el=document.getElementById(i);if(el)el.innerHTML=h})},1000);
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='mins'){e.preventDefault();const bt=document.querySelector('[data-act="addCustom"]');if(bt)bt.click()}});
 addEventListener('pagehide',save);
-addEventListener('storage',e=>{if(e.key!==KEY)return;load();if(!S.goals.find(g=>g.id===S.active))S.active=S.goals[0]?S.goals[0].id:null;S.draft=cur()&&cur().draft||'';if(!S.editing)render()});
+addEventListener('storage',e=>{if(e.key!==KEY)return;load();if(!S.goals.find(g=>g.id===S.active))S.active=S.goals[0]?S.goals[0].id:null;S.draft=cur()&&cur().draft||'';if(!S.editing)render();else{$('#side').innerHTML=sideHTML();banner()}});
 document.addEventListener('change',e=>{if(e.target.id==='bk-file')pickFile(e.target.files&&e.target.files[0]);if(e.target.id==='scope')S.scope=e.target.value});
 load();if(!S.goals.find(g=>g.id===S.active))S.active=S.goals[0]?S.goals[0].id:null;S.draft=cur()&&cur().draft||'';render();
 if(window.claude&&claude.use)claude.use('downloads').then(m=>{DL=m;if(S.editing==='backup')render()}).catch(()=>{});
