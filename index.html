@@ -152,6 +152,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
 .wp{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 .ahead{color:var(--acc)}.behind{color:var(--extra)}
 @media (max-width:560px){.wk{grid-template-columns:1fr auto}.wb,.wv{grid-column:1/-1}.wp{grid-column:2;grid-row:1}}
+.tpl[aria-pressed="true"]{background:var(--acc);color:var(--onacc);border-color:transparent}
 </style>
 </head>
 <body>
@@ -204,7 +205,12 @@ function st(g){const t=today(),T=tstate(g),m={...g.logs};if(T.status!=='idle')m[
 const done=g=>g.status==='completed'||g.status==='archived';
 function sideHTML(){const gi=x=>{const s=st(x);return `<button class="gi ${x.id===S.active&&S.editing!=='new'?'on':''}${done(x)?' fin':''}" data-act="pickGoal" data-id="${x.id}"><i class="dt" style="background:${gcolor(x)}"></i><span class="nm"><b>${esc(x.title)}</b><small>${done(x)?(x.status==='completed'?'Completed':'Archived')+(x.category?' · '+esc(x.category):''):tstate(x).status==='running'?'Session running':esc(x.category||'Goal')}</small></span><span class="hrs">${fmtH(s.toward)} / ${fmtH(s.total)}</span></button>`};const liv=S.goals.filter(x=>!done(x)),fin=S.goals.filter(done);return `<h3>Your goals</h3>${liv.map(gi).join('')||`<p class="muted" style="margin:6px 10px">${fin.length?'No active goals.':'No goals yet.'}</p>`}${fin.length?`<button class="fh" data-act="toggleDone" aria-expanded="${S.showDone?'true':'false'}"><span aria-hidden="true">${S.showDone?'▾':'▸'}</span> Finished goals <small>${fin.length}</small></button>${S.showDone?fin.map(gi).join(''):''}`:''}<button class="add" data-act="new"><b>+</b>&nbsp; Add goal</button><button class="add" style="margin-top:0" data-act="backup">Backup and restore</button>`}
 
-function formView(g){const t=today();return `<div class="card form"><h1>${g?'Edit goal':'Set a goal'}</h1>
+const TPL={sprint:{n:'Daily sprint',title:'Daily sprint',len:14,min:25,days:ALL,note:'14 days, 25 minutes every day. A short burst to build momentum.'},
+  weekday:{n:'Weekday habit',title:'Weekday habit',len:56,min:30,days:[1,2,3,4,5],note:'8 weeks, 30 minutes Monday to Friday. Weekends are rest days.'},
+  rest:{n:'Rest-day schedule',title:'Rest-day plan',len:28,min:45,days:[1,2,4,5,6],note:'4 weeks, 45 minutes on Mon, Tue, Thu, Fri and Sat. Wednesday and Sunday are rest days.'},
+  blank:{n:'Start from scratch',title:'',len:30,min:30,days:ALL,note:'30 days, 30 minutes every day.'}};
+const tplRow=()=>`<div><div style="font-weight:600;font-size:.9rem;margin-bottom:5px">Start from a template</div><div class="chips">${Object.entries(TPL).map(([k,v])=>`<button class="ghost tpl" data-act="tpl" data-t="${k}" aria-pressed="false">${v.n}</button>`).join('')}</div><div class="muted" id="tpl-note" style="margin-top:6px">Pick one to prefill the fields, then change anything you like.</div></div>`;
+function formView(g){const t=today();return `<div class="card form"><h1>${g?'Edit goal':'Set a goal'}</h1>${g?'':tplRow()}
 <div><label for="f-title">What do you want to achieve?</label><input class="in" id="f-title" maxlength="80" placeholder="Learn Blender 3D" value="${esc(g?g.title:'')}"></div>
 <div><label for="f-cat">Category (optional)</label><input class="in" id="f-cat" maxlength="40" placeholder="Learning" value="${esc(g&&g.category||'')}"></div>
 <div class="row"><div style="flex:1;min-width:140px"><label for="f-start">Start date</label><input class="in" type="date" id="f-start" value="${g?g.start:t}"></div><div style="flex:1;min-width:140px"><label for="f-end">End date</label><input class="in" type="date" id="f-end" value="${g?g.end:addDays(t,29)}"></div></div>
@@ -334,7 +340,13 @@ function addMins(m){const g=cur(),d=selDate(g,today());g.logs[d]=(g.logs[d]||0)+
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b||b.disabled)return;
   const a=b.dataset.act,g=cur();
-  if(a==='saveGoal')saveGoal();
+  if(a==='tpl'){const T=TPL[b.dataset.t];if(!T)return;const t0=today(),ti=$('#f-title'),ca=$('#f-cat');
+    $('#f-start').value=t0;$('#f-end').value=addDays(t0,T.len-1);$('#f-target').value=T.min;
+    document.querySelectorAll('.wd').forEach(c=>{c.checked=T.days.includes(Number(c.value))});
+    let set=false;if(!ti.value.trim()||ti.value===S.tplT){ti.value=T.title;S.tplT=T.title;set=!!T.title}
+    document.querySelectorAll('.tpl').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));
+    $('#tpl-note').textContent=T.note+' Adjust anything below.';if(set){ti.focus();ti.select()}}
+  else if(a==='saveGoal')saveGoal();
   else if(a==='cancel'){S.editing=null;S.err='';S.confirmDel=false;render()}
   else if(a==='new'){S.editing='new';S.err='';render()}
   else if(a==='edit'){S.editing='edit';S.err='';render()}
