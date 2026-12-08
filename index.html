@@ -141,6 +141,17 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.card,.side,.top{background-color:rgba(24,18,14,.88)}}
 @media (prefers-reduced-transparency:reduce){.card,.side,.top,.pill,.ghost,.cb span{-webkit-backdrop-filter:none;backdrop-filter:none}.card,.side,.top{background:var(--bg)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.wk-scroll{max-height:300px;overflow:auto;position:relative;margin:0 -6px;padding:0 6px}
+.wk{display:grid;grid-template-columns:104px 1fr auto 78px;gap:12px;align-items:center;padding:8px;font-size:.86rem;border-radius:12px}
+.wk.cur{background:var(--btn);box-shadow:inset 0 1px 0 var(--rim)}.wk.fut{opacity:.55}
+.wl{font-weight:600;white-space:nowrap}.wl em{display:block;font-style:normal;color:var(--acc);font-size:.72rem;font-weight:500}
+.wb{position:relative}.wb .in3{display:flex;height:10px;background:var(--track);border-radius:5px;overflow:hidden}
+.wb .in3 i{display:block;height:100%;background:var(--grad)}.wb .in3 i.x{background:var(--extra)}
+.wb .mk{top:-3px;bottom:-3px;width:2px}
+.wv{color:var(--muted);white-space:nowrap}.wv .x{color:var(--extra);font-weight:600}
+.wp{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.ahead{color:var(--acc)}.behind{color:var(--extra)}
+@media (max-width:560px){.wk{grid-template-columns:1fr auto}.wb,.wv{grid-column:1/-1}.wp{grid-column:2;grid-row:1}}
 </style>
 </head>
 <body>
@@ -261,6 +272,19 @@ function fileSection(){const P=S.pending;
     prev=`<div class="card" style="margin:0;background:var(--bg)"><b>${esc(P.name)}</b> passed validation: ${pl(P.goals.length,'goal')}, ${pl(td,'logged day')}, ${pl(tn,'note')}.${P.skipped?` ${pl(P.skipped,'item')} didn’t look valid and will be left out.`:''}<ul style="margin:8px 0;padding-left:20px">${P.goals.slice(0,8).map(g=>`<li>${esc(g.title)} (${fmtDate(g.start)} to ${fmtDate(g.end)})</li>`).join('')}${P.goals.length>8?`<li>and ${P.goals.length-8} more</li>`:''}</ul><p class="muted" style="margin:0 0 10px">Running timers in the file are not imported. Nothing changes until you choose below. Replacing can’t be undone, so download a backup first if you want to keep your current goals.</p><div class="row"><button class="prim" style="width:auto;padding:10px 20px" data-act="impReplace">${S.armRep?`Confirm: delete my ${pl(S.goals.length,'current goal')} and import`:'Replace all current goals'}</button><button class="ghost" data-act="impAdd">Add alongside current goals</button><button class="ghost" data-act="impCancel">Cancel</button></div></div>`}
   return `<h2 style="margin:0">Files</h2>${dls}<div><label for="bk-file">Import a backup file (.json)</label><input class="in" type="file" id="bk-file" accept=".json,application/json"></div>${S.fileErr?`<div class="fmsg bad" role="alert">${esc(S.fileErr)}</div>`:''}${prev}${S.msg?`<div class="fmsg ${S.msg.t}" role="status">${esc(S.msg.m)}</div>`:''}`}
 function backupView(){return `<div class="card form"><h1>Backup and restore</h1><p class="muted" style="margin:0">Your goals, dates, timers and notes are saved in this browser on this device. There is no account or server, so clearing site data deletes them. Export a file or copy the text at the bottom to keep a backup, and import or paste it to restore here or on another device.</p>${fileSection()}<h2 style="margin:0">Copy and paste</h2><textarea class="in" id="bk" rows="8" aria-label="Backup data" spellcheck="false">${esc(JSON.stringify({v:1,goals:S.goals}))}</textarea><div class="err" role="alert"></div><div class="row"><button class="ghost" data-act="copyBk">Select and copy</button><button class="prim" style="width:auto;padding:10px 22px" data-act="restore">Restore from text</button><button class="ghost" data-act="cancel">Close</button></div></div>`}
+const pv=p=>p===null?'—':Math.round(p)===0?'0m':(p>0?'+':'−')+fmtMin(Math.abs(p));
+const pcls=p=>p===null||Math.round(p)===0?'':p>0?'ahead':'behind';
+const fmtRange=(a,b)=>{const A=parse(a),B=parse(b),o={month:'short',day:'numeric'},f=A.toLocaleDateString(undefined,o);return a===b?f:A.getMonth()===B.getMonth()?`${f}–${B.getDate()}`:`${f}–${B.toLocaleDateString(undefined,o)}`};
+function wkData(g,s){const t=s.t,rows=[];let cumL=0,cumD=0,d=g.start;
+  while(d<=g.end){const dow=(parse(d).getDay()+6)%7,we=addDays(d,6-dow),e=we>g.end?g.end:we;let plan=0,tw=0,ex=0,due=0,lg=0;
+    for(let x=d;x<=e;x=addDays(x,1)){const dt=tgt(g,x),v=s.m[x]||0;plan+=dt;tw+=Math.min(v,dt);ex+=Math.max(0,v-dt);if(x<=t){due+=dt;lg+=v}}
+    cumL+=lg;cumD+=due;rows.push({a:d,b:e,plan,tw,ex,pace:d>t?null:cumL-cumD,cur:t>=d&&t<=e,fut:d>t});d=addDays(e,1)}
+  return{rows,lg:cumL,due:cumD}}
+function fWsum(W){const l=W.rows.filter(r=>r.pace!==null).pop();if(!l)return '<p class="muted" style="margin:0 0 10px">This goal hasn’t started yet, so there’s no pace to show.</p>';
+  const p=l.pace,lab=Math.round(p)>0?'ahead of pace':Math.round(p)<0?'behind pace':'on pace';
+  return `<div class="row" style="gap:28px;margin:0 0 12px"><div><div class="big ${pcls(p)}">${pv(p)}</div><div class="muted">${lab}</div></div><div><div class="big" style="font-size:1.3rem">${fmtMin(W.lg)} / ${fmtMin(W.due)}</div><div class="muted">logged vs planned so far</div></div></div>`}
+function fWrows(W){const mx=Math.max(1,...W.rows.map(r=>Math.max(r.plan,r.tw+r.ex))),p=v=>v/mx*100;
+  return W.rows.map(r=>`<div class="wk${r.cur?' cur':''}${r.fut?' fut':''}"><span class="wl">${fmtRange(r.a,r.b)}${r.cur?'<em>This week</em>':''}</span><div class="wb"><div class="in3"><i style="width:${p(r.tw)}%"></i><i class="x" style="width:${p(r.ex)}%"></i></div>${r.plan?`<u class="mk" style="left:${p(r.plan)}%"></u>`:''}</div><span class="wv">${r.plan?`${fmtMin(r.tw)} of ${fmtMin(r.plan)}`:'Rest week'}${r.ex>=0.5?` <b class="x">+${fmtMin(r.ex)}</b>`:''}</span><span class="wp ${pcls(r.pace)}">${pv(r.pace)}</span></div>`).join('')}
 function render(){
   const root=$('#main'),g=cur();banner();
   if(!g&&!S.editing)S.editing='new';
@@ -276,7 +300,7 @@ function render(){
     if(ds===t)c.push('today');if(ds===sel)c.push('sel');
     cells+=`<button class="${c.join(' ')}" data-act="pick" data-d="${ds}" title="${fmtDate(ds)}: ${fmtMin(m)}${act(g,ds)?'':' (rest day)'}" aria-label="${fmtDate(ds)}, ${fmtMin(m)} logged${act(g,ds)?'':', rest day'}"></button>`}
   const notes=[...g.notes].sort((a,b)=>b.ts-a.ts).map(n=>`<div class="note"><header><span>${fmtDate(n.date)}</span><button data-act="delNote" data-id="${n.id}">Delete</button></header><p>${esc(n.text)}</p></div>`).join('');
-  const fl=S.flash;S.flash='';root.innerHTML=`${fl?`<div class="fmsg ok" role="status" style="margin-bottom:8px">${esc(fl)}</div>`:''}<span class="pill"><i class="dt" style="background:${pc}"></i>${pt}</span>
+  const W=wkData(g,s);const fl=S.flash;S.flash='';root.innerHTML=`${fl?`<div class="fmsg ok" role="status" style="margin-bottom:8px">${esc(fl)}</div>`:''}<span class="pill"><i class="dt" style="background:${pc}"></i>${pt}</span>
 <div class="head"><div class="tile" style="background:${gcolor(g)}">${esc(g.title.trim().charAt(0).toUpperCase())}</div><div style="flex:1;min-width:0"><h1>${esc(g.title)}</h1><div class="muted">${esc(g.category||'Goal')} · ${fmtDate(g.start)} to ${fmtDate(g.end)}${(g.days||ALL).length<7?' · Tracks '+DN.filter(([n,v])=>(g.days||ALL).includes(v)).map(x=>x[0]).join(', '):''}</div></div><div class="hb">${done(g)?'<button class="ghost" data-act="reopen">Reopen goal</button>':'<button class="ghost" data-act="complete">Mark completed</button><button class="ghost" data-act="archive">Archive</button>'}<button class="ghost" data-act="edit">Edit goal</button></div></div>
 <div class="two"><section class="card tcard"><div class="ringw" id="l-ring">${fRing(g,s)}</div>${ctl(g)}<div class="srun">${run}</div><p class="muted" style="margin:10px 0 0">The ring tracks today: green up to your target, pink for extra time. The timer never stops at the target.</p></section>
 <section class="card"><h2>Session notes</h2><textarea class="in" id="note" maxlength="300" placeholder="What did you work on? What got in the way?" aria-label="Note for ${fmtDate(sel)}">${esc(S.draft)}</textarea><div class="cnt"><span id="cnt">${S.draft.length}</span> / 300 · saves to ${fmtDate(sel)}</div><button class="prim" data-act="addNote">Save note</button>
@@ -285,10 +309,12 @@ function render(){
 <div class="card dcard" id="l-day">${fDay(g,s,sel)}</div>
 <div class="card scard" id="l-streak">${fStreak(g,s)}</div>
 <div class="card dcard" id="l-goal">${fGoal(g,s)}</div>
+<div class="card"><h2>Weekly breakdown and pace</h2><div id="l-wsum">${fWsum(W)}</div><div class="wk-scroll"><div id="l-wrows">${fWrows(W)}</div></div><div class="lg" style="margin-top:10px"><span><i class="sq" style="background:var(--acc)"></i>Up to target</span><span><i class="sq" style="background:var(--extra)"></i>Extra time</span><span>Marker: planned for the week</span><span>Pace: logged minus planned, as a running total</span></div><p class="muted" style="margin:8px 0 0">Weeks run Monday to Sunday. Rest days add nothing to the plan, and time logged on them counts as extra.</p></div>
 <div class="card"><h2>Every day of the timeframe</h2><div class="grid">${cells}</div>
 <div class="lg" style="margin-bottom:14px"><span><i class="sq" style="background:var(--acc)"></i>Target met</span><span><i class="sq" style="background:var(--extra)"></i>Extra time past target</span><span><i class="sq" style="background:var(--track)"></i>Nothing logged</span><span><i class="sq" style="background:repeating-linear-gradient(45deg,transparent 0 2px,var(--muted) 2px 3px)"></i>Rest day</span></div>
 <div class="muted" style="margin-bottom:8px">Add time by hand to ${fmtDate(sel)}</div>
 <div class="row"><button class="ghost" data-act="add" data-m="15">+15m</button><button class="ghost" data-act="add" data-m="30">+30m</button><button class="ghost" data-act="add" data-m="60">+1h</button><input class="in" type="number" id="mins" min="1" placeholder="Minutes" aria-label="Minutes" style="width:110px" value="${esc(S.mins)}"><button class="ghost" data-act="addCustom">Add</button><button class="ghost" data-act="clearDay">Clear day</button><button class="ghost" data-act="toggleDay">${act(g,sel)?'Make it a rest day':'Track this day'}</button></div></div>`;
+  const wc=document.querySelector('.wk.cur'),ws=document.querySelector('.wk-scroll');if(wc&&ws)ws.scrollTop=Math.max(0,wc.offsetTop-44);
 }
 
 function fail(m){S.err=m;$('.err').textContent=m}
@@ -354,7 +380,7 @@ document.addEventListener('input',e=>{
 });
 setInterval(()=>{const g=cur();if(!g||S.editing||tstate(g).status!=='running')return;
   const s=st(g),sel=selDate(g,s.t);
-  [['l-ring',fRing(g,s)],['l-prog',fProg(g,s,sel)],['l-day',fDay(g,s,sel)],['l-streak',fStreak(g,s)],['l-goal',fGoal(g,s)]].forEach(([i,h])=>{const el=document.getElementById(i);if(el)el.innerHTML=h})},1000);
+  [['l-ring',fRing(g,s)],['l-prog',fProg(g,s,sel)],['l-day',fDay(g,s,sel)],['l-streak',fStreak(g,s)],['l-wsum',fWsum(wkData(g,s))],['l-wrows',fWrows(wkData(g,s))],['l-goal',fGoal(g,s)]].forEach(([i,h])=>{const el=document.getElementById(i);if(el)el.innerHTML=h})},1000);
 addEventListener('pagehide',save);
 addEventListener('storage',e=>{if(e.key!==KEY)return;load();if(!S.goals.find(g=>g.id===S.active))S.active=S.goals[0]?S.goals[0].id:null;S.draft=cur()&&cur().draft||'';if(!S.editing)render()});
 document.addEventListener('change',e=>{if(e.target.id==='bk-file')pickFile(e.target.files&&e.target.files[0]);if(e.target.id==='scope')S.scope=e.target.value});
